@@ -458,6 +458,14 @@ const forwardedToCenter = computed(
   () => session.mode === 'image' && session.imageResult?.forwarded === true
 )
 
+/** 画布上方状态条：有覆盖度、上报标记或任务跳转时才显示，避免空出一行 */
+const showStageMeta = computed(
+  () =>
+    activeCoverage.value?.coverage !== undefined ||
+    forwardedToCenter.value ||
+    session.currentTaskId !== null
+)
+
 /* ------------------------------ 批量导航 ------------------------------ */
 
 const batchItems = computed<BatchItemOut[]>(() => session.batchResult?.items ?? [])
@@ -620,10 +628,7 @@ watch(
     </aside>
 
     <section class="detect__center">
-      <header class="detect__stage">
-        <span class="detect__stage-model ip-truncate" :title="currentModelName">
-          {{ currentModelName }}
-        </span>
+      <header v-if="showStageMeta" class="detect__stage">
         <span class="detect__stage-meta">
           <span
             v-if="activeCoverage && activeCoverage.coverage !== undefined"
@@ -990,7 +995,7 @@ watch(
   &__stage {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: 10px;
     min-height: 22px;
     flex: 0 0 auto;
@@ -998,10 +1003,6 @@ watch(
     color: var(--ip-text-3);
   }
 
-  &__stage-model {
-    min-width: 0;
-    color: var(--ip-text-2);
-  }
 
   &__stage-meta {
     display: inline-flex;
