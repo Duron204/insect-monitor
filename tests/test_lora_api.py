@@ -113,8 +113,22 @@ def test_ingest_idempotent_and_link_requires_login(tmp_path: Path) -> None:
         r3 = c.get("/api/lora/link", headers={"Authorization": f"Bearer {token}"})
         assert r3.status_code == 200, r3.text
         body3 = r3.json()
+        assert body3["enabled"] is True
+        assert body3["token_configured"] is True
         assert body3["total"] == 1
         assert body3["last_seq"] == 7
         # 时间是 naive UTC 入库：出接口必须带 Z，前端 new Date() 才能按 UTC 正确显示
         assert body3["last_at"].endswith("Z")
         assert body3["server_time"].endswith("Z")
+
+
+def test_link_reports_disabled_state(tmp_path: Path) -> None:
+    """未启用时 /link 也要明确回报 enabled/token_configured，前端据此只显示"未启用"。"""
+    with _make_client(tmp_path, LoRaConfig(enabled=False, token="")) as c:
+        token = _register_and_login(c)
+        r = c.get("/api/lora/link", headers={"Authorization": f"Bearer {token}"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["enabled"] is False
+        assert body["token_configured"] is False
+        assert body["total"] == 0

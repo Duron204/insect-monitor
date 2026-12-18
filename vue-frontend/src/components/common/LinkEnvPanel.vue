@@ -69,9 +69,20 @@ function fmtTime(value: string | null): string {
   return date.toLocaleString('zh-CN', { hour12: false })
 }
 
+const loraEnabled = computed(() => link.value?.enabled === true)
+
+const linkSub = computed(() => {
+  if (forbidden.value) return '—'
+  if (link.value && !link.value.enabled) return '未启用'
+  return '470MHz · SF7'
+})
+
 const linkHint = computed(() => {
   if (forbidden.value) return '树莓派端不提供 LoRa 链路'
-  if (!link.value || link.value.total === 0) return '还没有收到过 LoRa 帧'
+  if (!link.value) return loading.value ? '读取中…' : 'LoRa 状态不可用'
+  if (!link.value.enabled) return '未启用（config.yaml 的 lora.enabled=false）'
+  if (!link.value.token_configured) return '已启用，但尚未配置 lora.token，帧投递会被拒绝'
+  if (link.value.total === 0) return '还没有收到过 LoRa 帧'
   return `最近一帧 ${fmtTime(link.value.last_at)}`
 })
 </script>
@@ -108,9 +119,10 @@ const linkHint = computed(() => {
     <article class="link-env__card ip-panel">
       <header class="link-env__head">
         <h3>LoRa 链路</h3>
-        <span class="link-env__sub">470MHz · SF7</span>
+        <span class="link-env__sub">{{ linkSub }}</span>
       </header>
-      <div class="link-env__values">
+      <!-- 未启用（或无权查看）时不展示历史累计读数：库里可能残留早期联调的测试帧 -->
+      <div v-if="loraEnabled" class="link-env__values">
         <div>
           <strong>{{ link?.last_rssi ?? '—' }}</strong><span>dBm</span>
         </div>
@@ -130,53 +142,63 @@ const linkHint = computed(() => {
 .link-env {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  gap: 14px;
+  margin-top: 0;
 }
 .link-env__card {
-  padding: 14px 16px;
+  padding: 16px 18px;
+  border-radius: var(--ip-radius-lg);
+  background: var(--ip-panel);
+  border: 1px solid var(--ip-line);
+  box-shadow: var(--ip-shadow-card);
 }
 .link-env__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
 .link-env__head h3 {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
   color: var(--ip-text);
 }
 .link-env__sub {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--ip-panel-2);
   font-size: 11px;
   color: var(--ip-text-3);
 }
 .link-env__values {
   display: flex;
   gap: 20px;
-  margin-top: 8px;
+  margin-top: 12px;
   align-items: baseline;
 }
 .link-env__values strong {
-  font-size: 24px;
-  font-weight: 600;
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
   color: var(--ip-text);
+  font-variant-numeric: tabular-nums;
 }
 .link-env__values span {
   margin-left: 3px;
-  font-size: 11px;
+  font-size: 11.5px;
   color: var(--ip-text-3);
 }
 .link-env__spark {
   width: 100%;
-  height: 46px;
-  margin-top: 8px;
+  height: 48px;
+  margin-top: 10px;
   color: var(--ip-primary);
 }
 .link-env__hint {
-  margin: 8px 0 0;
+  margin: 10px 0 0;
   font-size: 12px;
+  line-height: 1.5;
   color: var(--ip-text-3);
 }
 </style>

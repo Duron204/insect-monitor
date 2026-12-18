@@ -114,14 +114,20 @@ def ingest(body: LoRaIn, request: Request, db: Session = Depends(get_db)) -> dic
 
 @router.get("/link", dependencies=[Depends(require_center), Depends(get_current_user)])
 def link(
-    db: Session = Depends(get_db), limit: int = Query(1, ge=1, le=50)
+    request: Request,
+    db: Session = Depends(get_db),
+    limit: int = Query(1, ge=1, le=50),
 ) -> dict:
+    lora_cfg = getattr(getattr(request.app.state, "settings", None), "lora", None)
     total = db.scalar(select(func.count()).select_from(LoRaDetection)) or 0
     rows = db.scalars(
         select(LoRaDetection).order_by(LoRaDetection.id.desc()).limit(limit)
     ).all()
     last = rows[0] if rows else None
     return {
+        # 面板据此区分"未启用"与"已启用但没收到帧"，避免把历史测试数据当现行链路状态
+        "enabled": bool(getattr(lora_cfg, "enabled", False)),
+        "token_configured": bool(str(getattr(lora_cfg, "token", "") or "")),
         "total": total,
         "last_seq": last.seq if last else None,
         "last_at": _iso_utc(last.created_at if last else None),
