@@ -1,0 +1,131 @@
+# 害虫与病虫害识别监测系统
+
+![项目预览](docs/docimg/hero.png)
+
+**一台树莓派，看住一片田。** 树莓派 5 在田间定时拍照，YOLO11s 在本地识别 15 类害虫，把结果与照片上报到中心端；中心端负责任务、告警、统计、报告与设备管理。可选 LoRa 470MHz 兜底链路与温湿度采集（设备到货后启用）。
+
+- 定位：面向小农户的低成本、弱网/断网可用的虫情监测**开源工程参考**；不是 SaaS、不做植保决策。
+- 形态：中心端单机部署（FastAPI + SQLite + Vue 3），树莓派边缘端同一套代码用 `--edge` 启动。
+
+> ⚠️ 本项目是学习与研究用的工程原型。识别结果只作辅助参考，不替代人工复核与专业测报，不构成植保用药建议。
+
+## 1. 快速开始
+
+### 方式 A：离线包（推荐，解压即用）
+
+1. 在 GitHub Releases 下载 `insect-monitor-<日期>.zip` 并解压。
+   离线包已包含后端源码、前端构建产物 `vue-frontend/dist/`、模型权重 `weights/` 与启动脚本。
+2. 安装轻量依赖（只有 ONNX Runtime，约 250 MB，不需要 PyTorch）：
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+
+3. 启动：
+
+   ```powershell
+   python start_all.py
+   ```
+
+   浏览器打开 <http://127.0.0.1:8000>（首次加载模型需要几秒）。`serve_frontend: true` 时后端同源托管 `vue-frontend/dist`，不需要另起前端服务。
+
+> 默认 `config.yaml` 使用 `weights/edge/insect-yolo11s-640.onnx`（ONNX Runtime，CPU 可跑）。
+> 想改用 PyTorch `.pt` 模型：`python -m pip install -r requirements-torch.txt`，再把 `config.yaml` 的 `inference.default_model` 改为 `weights/insect-yolo11s.pt`。
+
+### 方式 B：从源码运行（开发者）
+
+前提：Python 3.10+；Node.js 20.19+ 或 22.12+（仅构建前端时需要）。
+
+```powershell
+# 1) 后端依赖（轻量 ONNX；要跑 .pt 则改装 requirements-torch.txt）
+python -m pip install -r requirements.txt
+
+# 2) 前端构建（仓库不含 dist/，只需一次；改前端后重跑）
+cd vue-frontend
+npm ci
+npm run build
+cd ..
+
+# 3) 模型权重（仓库不含 weights/，约 75 MB）
+#    从 Releases 下载 weights-<日期>.zip 解压到项目根目录，或把自己的 YOLO 权重放进 weights/
+
+# 4) 启动（后端 + 托管前端 + 本机摄像头）
+python start_all.py
+```
+
+- 命令里的 `python` 指你自己选定的解释器；本项目不强制虚拟环境，用别的解释器时换成对应路径即可。
+- `start_all.py` 会先检查依赖和端口，缺什么直接给出安装命令。
+- 开发/测试依赖：`python -m pip install -r requirements-dev.txt`，然后 `python -m pytest -q tests`。
+- `tests/manual_smoke.py` 是面向“已启动服务”的集成冒烟脚本，不属于 pytest 用例：`python tests/manual_smoke.py`（可用 `BASE` 指定地址）。
+
+### 树莓派 5（边缘端）
+
+> 部署前先在开发机构建一次前端，确认 `vue-frontend/dist/index.html` 存在（中心/边缘共用同一份构建产物）。
+
+```bash
+cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
+cd .. && python start_all.py --edge   # 只托管精简页面，模型/设备管理入口自动隐藏
+```
+
+`setup-pi.sh` 默认**保留现场 `config.yaml`**，只备份并就地改 `center_url`/`agent.name`；确需用 `deploy/config.pi.yaml` 重置才加 `--force-config`。装完可运行 `python3 scripts/pi_preflight.py` 做上机自检。
+
+边缘模式由后端 `edge_mode`（或 `INSECT_EDGE_MODE=1`）决定：前端只有一份构建产物，`/__role.js` 注入 `window.__EDGE__` 后运行期收窄页面集合。
+
+## 2. 目录
+
+| 路径 | 作用 |
+|---|---|
+| `backend/app/` | FastAPI：路由、服务、SQLite、推理、报告 |
+| `vue-frontend/` | Vue 3 前端；`dist` 由后端托管 |
+| `deploy/` | 树莓派安装脚本、systemd、`config.pi.yaml` |
+| `scripts/` | 上机预检与发布打包脚本 |
+| `tests/` | pytest 离线回归（配置、限流、API 冒烟等）；`manual_smoke.py` 需先启动服务 |
+| `docs/` | [模块地图](docs/模块地图.md)、[部署文档](docs/部署文档.md) 与项目预览图 |
+| `weights/` | 模型权重（`.pt` / `.onnx`），不进 git，随 Releases / 离线包分发 |
+| `datasets/` | 训练/验证数据，约 1.3 GB，不分发 |
+| `config.yaml` | 端口、数据库、推理、摄像头、边缘代理、LoRa、环境、安全 |
+
+## 3. 配置要点（`config.yaml`）
+
+| 段 | 关键项 | 说明 |
+|---|---|---|
+| `server` | `host` / `port` / `serve_frontend` / `edge_mode` | 边缘端 `host` 用 `0.0.0.0`，手机才连得进 |
+| `inference` | `backend: auto` / `default_model` | 默认指向 `.onnx`；`auto` 按权重后缀选 onnx/torch |
+| `database` | `url` | 默认 `sqlite:///./backend/data/app.db`，WAL 模式 |
+| `storage` | `uploads_dir` / `outputs_dir` / `retention_days` | 产物留存与清理（启动清理默认关闭） |
+| `security` / `agent` | JWT、设备配对、Ed25519 | 设备令牌与登出失效（`tv`） |
+| `lora` / `environment` | 串口、频率、传感器 | 默认关闭；设备到货后开启 |
+
+## 4. 技术栈
+
+Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，可选 Ultralytics PyTorch）/ OpenCV / Vue 3.5 + TS + Vite + Element Plus + Pinia / 自绘 SVG 图表（无 ECharts）。
+
+## 5. 已知边界（如实说明）
+
+- 没有区块链、没有任务存证/对外验真；只保留内部审计哈希链，供管理员查操作记录。
+- 识别只覆盖训练过的类；闭集模型会把未知虫种归到最像的一类并标 `uncertain`，不保证分类正确。
+- 遮挡、粘连时计数会偏少，系统只提示质量，不硬修图。
+- LoRa/温湿度在设备到货前默认关闭，接口已就绪。
+
+## 6. 发布与部署
+
+- 打离线包：`python scripts/pack_release.py` → `release/insect-monitor-<日期>.zip`（含 `dist`、权重与启动脚本；自动排除 `.venv`、`node_modules`、`datasets`、`outputs`、`backend/data` 等）。
+- 发到 GitHub Releases 时一并上传：`insect-monitor-<日期>.zip`，以及可选的 `weights-<日期>.zip`（仅 `weights/` 目录，供源码用户下载）。
+- 发版前先跑：`python -m pytest -q tests`。
+
+## 7. 文档
+
+- [模块地图](docs/模块地图.md)：代码结构导览（后端路由/服务、前端、部署脚本、数据流）
+- [部署文档](docs/部署文档.md)：安装依赖、启动、验证的简明步骤
+
+## 8. 常见问题
+
+- **端口被占**：`start_all.py` 会先检查；Windows 上结束旧进程用 `powershell -c "Stop-Process -Id <pid> -Force"`。
+- **前端改了没生效**：`npm run build` 后刷新；首页响应是 `no-cache`，静态资源带 hash。
+- **推理很慢**：树莓派优先用 `.onnx`；`.pt` 需 torch，首次加载约数秒。
+- **数据库锁**：只跑一个后端实例；备份时连 `app.db-wal` 一起拷。
+- **提示模型未加载**：确认 `weights/` 下有对应权重文件；默认 `.onnx` 需要 `onnxruntime`，`.pt` 需要 PyTorch（`requirements-torch.txt`）。
+
+## 9. 许可证
+
+[MIT](LICENSE)

@@ -1,0 +1,85 @@
+# ==========================================================
+# 害虫与病虫害识别监测系统 · 树莓派边缘端 systemd 服务
+#
+# 安装：
+#   sudo ./deploy/setup-pi.sh --center-url http://<中心IP>:8000
+# 手工安装：
+#   sudo cp deploy/insect-backend.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now insect-backend.service
+#
+# 本文件里的 /opt/insect 是统一部署目录。setup-pi.sh 会按项目实际位置
+# 实际所在目录、运行用户自动替换下面这几项：
+#   WorkingDirectory= / ExecStartPre= / ExecStart= / User= / Group=
+# 以及 --center-url 对应的 INSECT_AGENT_CENTER_URL。
+#
+# 环境变量的优先级高于 config.yaml：
+#   INSECT_EDGE_MODE        -> server.edge_mode
+#   INSECT_AGENT_CENTER_URL -> agent.center_url
+# 所以改了 config.yaml 里的 center_url 却没改这里的 Environment 时，
+# 仍然连旧的地址 —— 两处保持一致，或只改这一处。
+# ==========================================================
+
+[Unit]
+Description=Insect Detection Backend (Raspberry Pi edge box)
+Documentation=file:/opt/insect/docs/部署文档.md
+# 等网络就绪再启动：首次启动要连中心（配对/推流），网络没起来会白白重试
+After=network-online.target
+Wants=network-online.target
+# 崩溃循环保护：5 分钟内最多重启 10 次，超过后 systemd 停止尝试（避免刷爆 SD 卡日志）
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+Type=simple
+# 运行用户：树莓派默认是 pi。用别的用户名就替换这里，并把该用户加入 video 组：
+#   sudo usermod -aG video <用户名>
+User=pi
+Group=pi
+# 摄像头权限：CSI 摄像头需要 video 组；USB 摄像头/V4L2 有时还需要 plugdev
+# （setup-pi.sh 会自动把运行用户加进这些组）
+SupplementaryGroups=video plugdev
+WorkingDirectory=/opt/insect
+
+Environment=INSECT_EDGE_MODE=1
+# 中心机地址（示例值，必须改成实际 IP；也可只改 config.yaml 里同名配置，
+# 但环境变量优先，两处不一致时以这里为准）
+Environment=INSECT_AGENT_CENTER_URL=http://192.168.1.10:8000
+Environment=PYTHONUNBUFFERED=1
+# 可选：限制 onnxruntime 线程数，给取图/推流留一个核（Pi 4/5 都是 4 核）。
+# 不设则用 onnxruntime 默认值（按核数自动）。
+#Environment=INSECT_ONNX_THREADS=3
+# 可选：不往源码目录写 __pycache__，减少 SD 卡写入。
+#Environment=PYTHONDONTWRITEBYTECODE=1
+
+# 首次启动前补齐可写目录（repo 权限不对时这里会失败，日志里看得到）
+ExecStartPre=/bin/mkdir -p /opt/insect/backend/data /opt/insect/outputs /opt/insect/uploads
+# --edge：以边缘端模式启动（等价于 INSECT_EDGE_MODE=1，同时启动时的
+#         前端目录检查会去看 dist-edge）；--no-browser：服务器没有图形界面
+ExecStart=/opt/insect/.venv/bin/python start_all.py --no-browser --port 8000 --edge
+
+Restart=always
+RestartSec=5
+# 停服务时先发 SIGINT 让 uvicorn 优雅退出（否则可能留下半写入的 sqlite 事务）
+KillSignal=SIGINT
+TimeoutStopSec=20
+
+# ---- 资源限制（按盒子内存调整）----
+# Pi 5 4GB/8GB 通常不需要限制；Pi 4 2GB 内存紧张时可以打开：
+#   MemoryMax=1500M
+#   MemoryHigh=1200M
+# 限制推理/取图的 CPU 占比（0-100%，可带小数）：
+#   CPUQuota=90%
+#MemoryMax=1800M
+
+# ---- 日志 ----
+# 全部进 journald，用 journalctl -u insect-backend.service -f 查看。
+# 如需落文件，可加：
+#   StandardOutput=append:/var/log/insect-backend.log
+#   StandardError=append:/var/log/insect-backend.log
+# 但现场更推荐 journald（自带轮转，避免日志把 SD 卡写满）：
+#   sudo journalctl --vacuum-size=200M
+SyslogIdentifier=insect-backend
+
+[Install]
+WantedBy=multi-user.target

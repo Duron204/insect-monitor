@@ -1,0 +1,127 @@
+# ==========================================================
+# 害虫与病虫害识别监测系统 · 运行配置
+# 优先级：环境变量 > 本文件 > 代码内默认值
+# 修改后需重启后端生效。
+# ==========================================================
+
+server:
+  host: 0.0.0.0          # 中心端必须监听 0.0.0.0，树莓派/手机才能连进来
+  port: 8000
+  serve_frontend: true     # 由后端托管前端构建产物（同源，免 CORS）
+  reload: false            # 开发时可设 true
+  # 边缘模式（Pi 精简界面）：为 true 时后端提供 /__role.js 注入 window.__EDGE__，
+  # 前端据此隐藏模型管理/我的设备/摄像头/视频等入口（单一构建产物，不再打 dist-edge）。
+  # 可用 INSECT_EDGE_MODE 覆盖。
+  edge_mode: false
+
+database:
+  # 相对路径以项目根为基准
+  url: sqlite:///./backend/data/app.db
+
+inference:
+  backend: auto            # auto | onnx | torch | ncnn | rknn | hailo
+                           # auto：.onnx 走 onnxruntime、.pt 走 torch；默认权重是 .onnx，只装 requirements.txt 即可运行
+  default_model: weights/edge/insect-yolo11s-640.onnx
+                           # 想用 PyTorch GPU 推理可改为 weights/insect-yolo11s.pt 并安装 requirements-torch.txt
+  conf: 0.25
+  iou: 0.5
+  imgsz: 640
+  device: auto             # auto | cuda:0 | cpu
+  max_det: 300
+  # 输入质量门禁：只提示、不删检测框。目标过小时类别名不可信，
+  # 前端据此显示"请靠近重拍"，而不是假装识别成功。
+  quality_gate: true
+  min_target_px: 16        # 检测框短边小于该像素数 → too_small
+  blur_threshold: 60       # 拉普拉斯方差低于该值 → blurry
+
+# 本机（边缘盒子）直连摄像头的定时抓拍。
+# 与"设备上报"是两条独立的路：这条路是盒子自己插着摄像头自己拍。
+local_camera:
+  enabled: false           # 开发机默认关；树莓派上见 deploy/config.pi.yaml
+  backend: auto            # auto | picamera2（Pi 排线摄像头）| opencv（USB）| simulated
+  device: "0"              # opencv 用：索引或 /dev/video0；picamera2 忽略
+  width: 1280
+  height: 720
+  interval_min: 30         # 定时抓拍间隔；0 = 只在页面手动抓拍
+  conf: 0.25               # 留空/0 则沿用 inference.conf
+  iou: 0.5
+  warmup_frames: 5         # 丢弃前几帧，等自动曝光稳定
+  simulated_dir: backend/data/species_samples/insect  # simulated 用：循环读该目录的图片（无摄像头时演示）
+
+# 树莓派等盒子作为"边缘代理"外拨到中心后端。网络拓扑的关键：
+# 所有连接都由盒子主动拨出，中心从不反向连盒子；换公网/4G 只改 center_url。
+# enabled: true 时取代 local_camera 定时抓拍（同一摄像头只能有一个调度器）。
+agent:
+  enabled: false
+  center_url: http://127.0.0.1:8000   # 局域网阶段填中心机 IP；换公网只改这一项
+  name: ""                            # 显示名；留空则用 hostname
+  hardware_id: ""                     # 留空则从 /proc/cpuinfo 的 Serial 派生
+  stream_enabled: true
+  stream_fps: 2                       # 只传原始 JPEG、不跑推理，看现场足够
+  stream_quality: 70
+  stream_width: 960
+  capture_interval_min: 0             # 0 = 沿用 local_camera.interval_min
+  report_web_uploads: true            # 网页上传是否也走设备上报链路（Pi 上才有意义）
+  request_timeout_s: 20
+  reconnect_max_s: 60
+  heartbeat_s: 10                     # last_seen_at 落库节流间隔（别每帧写 SD 卡）
+
+stream:
+  target_fps: 10           # 摄像头抽帧/回传上限，田间省流量关键参数
+  max_sessions: 1          # 单实例：同时只允许 1 个流式会话（避免 tracker 状态串扰）
+  jpeg_quality: 70
+
+storage:
+  outputs_dir: outputs
+  uploads_dir: uploads
+  keep_uploads: false      # 处理完是否保留上传的原始文件（false=处理完即删，省空间）
+  max_upload_mb: 500
+  max_batch_files: 50
+  retention_days: 30       # 产物/上传保留天数；<=0 关闭清理。由每日自动维护执行（见下方 auto_backup_interval_hours），启动时默认不清理
+  backup_keep: 14          # 数据库备份保留份数（tools/backup_db.py 轮转用）
+  # ---- 启动清理策略：默认什么都不删 ----
+  # 旧代码每次启动都无条件 purge，并用"当前库的 Task.id 集合"判断孤儿目录：
+  # 曾因此用空临时库启动时把 outputs/ 下 16 个历史任务产物删光。想自动清理请显式打开，
+  # 并先用 purge_dry_run: true 看日志里"将删多少目录/字节"是否对得上。
+  purge_on_startup: false
+  purge_dry_run: true      # 打开 purge_on_startup 后默认只统计+写日志，不碰文件
+  backup_before_purge: true  # 真删之前先在线备份数据库（产物删了不可恢复）
+  auto_backup_interval_hours: 24  # 后台维护节奏：每 N 小时备份+按 retention_days 清理产物；<=0 关闭
+
+tracking:
+  enabled: true            # 跟踪去重计数（unique_objects）总开关
+  iou_thresh: 0.3
+  max_age: 30              # 连续多少帧未匹配则回收 track
+  min_hits: 2              # 一条轨迹至少命中多少帧才计入 unique_objects（滤单帧误检）
+
+auth:
+  jwt_expire_hours: 12
+  jwt_secret: ""           # 留空则自动生成并持久化到 backend/data/.jwt_secret
+  algorithm: HS256
+
+# ---- M1 安全（设备签名上报）----
+# 设备签名默认不强制：老盒子还没升级，强制会让它们全部失联。
+# 等现场盒子都上报过公钥（设备详情里能看到）后，改成 true 即强制验签。
+security:
+  require_device_signature: false
+  signature_window_s: 300   # 签名时间戳容差（秒），盒子时钟偏差大时调大
+
+# LoRa 兜底链路（默认关闭；设备到货后再打开）
+lora:
+  enabled: false
+  port: /dev/ttyAMA0
+  baudrate: 9600
+  address: 1
+  token: ""
+  ack_timeout_s: 2.0
+  max_retries: 3
+
+# 环境监测（默认关闭；sensor: mock 可在无硬件时联调）
+environment:
+  enabled: false
+  sensor: mock
+  i2c_bus: 1
+  address: 0x44
+  sample_interval_s: 30
+  stale_after_s: 600
+  device_id: 1

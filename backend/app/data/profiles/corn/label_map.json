@@ -1,0 +1,34 @@
+{
+  "version": 2,
+  "generated_from": "datasets/corn_disease/corn_disease.yaml 的 names 顺序",
+  "dataset_root": "datasets/corn_disease",
+  "note": [
+    "本文件是玉米场景前后端类别名称的唯一数据源。",
+    "类别顺序必须与 weights/corn-yolov8n.pt（以及 weights/edge/corn-yolov8n-640.onnx）内嵌的 names 完全一致，",
+    "否则 class_id 会错位、计数串桶。",
+    "healthy 表示健康植株，不参与病虫告警计数。"
+  ],
+  "model_card": {
+    "name": "corn-yolov8n-11cls",
+    "architecture": "YOLOv8n",
+    "trained_from": "datasets/corn_disease/corn_disease.yaml",
+    "class_count": 11,
+    "input_size": 640,
+    "note": "该权重为第三方训练产物（2025-06-12，ultralytics 8.2.103），当前项目不附 mAP 指标。"
+  },
+  "out_of_scope_policy": "本场景只识别下方 11 类玉米病虫害与健康植株。模型为闭集检测器：超出范围的病斑或虫体不会被判为“未知”，而是被归到最相近的一类；置信度低于灰区线（conf_gray，默认 0.45）的预测会标记 uncertain=true，界面与报告会提示人工复核。",
+  "classes": [
+    { "class_id": 0, "en": "Blight", "zh": "大斑病", "zh_aliases": ["玉米大斑病", "北方玉米叶斑病"] },
+    { "class_id": 1, "en": "brown_spot", "zh": "褐斑病", "zh_aliases": ["玉米褐斑病"] },
+    { "class_id": 2, "en": "corn_rust", "zh": "玉米锈病", "zh_aliases": ["锈病", "南方锈病"] },
+    { "class_id": 3, "en": "corn_smut", "zh": "玉米黑粉病", "zh_aliases": ["瘤黑粉病", "黑穗病"] },
+    { "class_id": 4, "en": "downy_mildew", "zh": "玉米霜霉病", "zh_aliases": ["霜霉病"] },
+    { "class_id": 5, "en": "fall-armyworm-larva", "zh": "草地贪夜蛾幼虫", "zh_aliases": ["秋粘虫", "贪夜蛾"] },
+    { "class_id": 6, "en": "grey_leaf_spot", "zh": "灰斑病", "zh_aliases": ["玉米灰斑病"] },
+    { "class_id": 7, "en": "healthy", "zh": "健康", "zh_aliases": ["健康植株", "无病"] },
+    { "class_id": 8, "en": "maize-streak-disease", "zh": "玉米条纹病毒病", "zh_aliases": ["条纹病", "玉米条纹病"] },
+    { "class_id": 9, "en": "yellow-stem-borer", "zh": "玉米螟", "zh_aliases": ["亚洲玉米螟", "钻秆虫"] },
+    { "class_id": 10, "en": "yellow-stem-borer-larva", "zh": "玉米螟幼虫", "zh_aliases": ["玉米钻心虫", "螟虫幼虫"] }
+  ],
+  "scenario": "corn_disease"
+}

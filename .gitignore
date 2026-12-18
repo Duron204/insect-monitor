@@ -1,0 +1,39 @@
+# 运行环境与依赖（本地必需，不入库）
+.venv/
+node_modules/
+vue-frontend/node_modules/
+
+# 大体积数据/权重
+datasets/
+weights/
+
+# 运行产物与运行期数据
+release/
+logs/*.log
+outputs/
+uploads/
+dist/
+backend/data/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地工具产物
+.cdp-profile*/
+.idea/
+.vscode/
+
+# 后台日志与调试残留
+nohup.out
+backend/nohup.out
+_e2e_run/
+pip-*/
+*.bak.*
+*.orig
+.coverage
+htmlcov/
+
+# 单一构建产物：不再生成 dist-edge（运行期 __EDGE__ 决定页面集合）
+vue-frontend/dist-edge/

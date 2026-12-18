@@ -1,0 +1,217 @@
+/**
+ * 视觉刷新层（2026-12-09）
+ *
+ * 目标：把 Element Plus 的控件语言统一到本项目的设计令牌上，
+ * 避免"自定义卡片 + EP 默认按钮/表格"两种观感混在一屏。
+ *
+ * 只在基础样式之后引入（main.ts 里 refresh 在 base.scss 之后），
+ * 因此这里的规则是"最后一层覆盖"，不需要 !important 堆叠。
+ * 颜色一律走 --ip-* 令牌，深浅两套主题自动跟随。
+ */
+
+/* ---------- 1. Element Plus 变量映射 ---------- */
+:root {
+  --el-color-primary: var(--ip-primary);
+  --el-color-primary-light-3: color-mix(in srgb, var(--ip-primary) 70%, #fff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--ip-primary) 50%, #fff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--ip-primary) 30%, #fff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--ip-primary) 20%, #fff);
+  --el-color-primary-light-9: color-mix(in srgb, var(--ip-primary) 10%, #fff);
+  --el-color-primary-dark-2: color-mix(in srgb, var(--ip-primary) 86%, #000);
+
+  --el-color-success: var(--ip-ok);
+  --el-color-warning: var(--ip-warn);
+  --el-color-danger: var(--ip-danger);
+  --el-color-error: var(--ip-danger);
+  --el-color-info: var(--ip-text-3);
+
+  --el-text-color-primary: var(--ip-text);
+  --el-text-color-regular: var(--ip-text-2);
+  --el-text-color-secondary: var(--ip-text-3);
+  --el-text-color-placeholder: var(--ip-text-3);
+
+  --el-border-color: var(--ip-line);
+  --el-border-color-light: var(--ip-line);
+  --el-border-color-lighter: var(--ip-line-soft);
+  --el-border-color-extra-light: var(--ip-line-soft);
+  --el-border-color-hover: var(--ip-line-strong);
+
+  --el-fill-color-blank: var(--ip-panel);
+  --el-bg-color: var(--ip-panel);
+  --el-bg-color-page: var(--ip-bg);
+  --el-bg-color-overlay: var(--ip-panel);
+
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-border-radius-round: 999px;
+  --el-font-size-base: 13px;
+  --el-box-shadow-light: var(--ip-shadow-sm);
+  --el-box-shadow: var(--ip-shadow-md);
+}
+
+/* ---------- 2. 按钮：统一 34px 高、8px 圆角、500 字重 ---------- */
+.el-button {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--el-border-radius-base);
+  font-weight: 500;
+  font-size: 13px;
+}
+
+.el-button--small {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.el-button--large {
+  height: 44px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+
+.el-button.is-text,
+.el-button.is-link {
+  height: auto;
+  padding: 2px 4px;
+  font-weight: 500;
+}
+
+.el-button + .el-button {
+  margin-left: 8px;
+}
+
+/* ---------- 3. 输入 / 选择：细线描边，聚焦时用品牌色描边 + 柔光环 ---------- */
+.el-input__wrapper,
+.el-select__wrapper,
+.el-textarea__inner {
+  border-radius: var(--el-border-radius-base);
+  box-shadow: 0 0 0 1px var(--ip-line) inset;
+  background: var(--ip-panel);
+  padding: 0 12px;
+  min-height: 34px;
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  box-shadow: 0 0 0 1px var(--ip-line-strong) inset;
+}
+
+.el-input__wrapper.is-focus,
+.el-select__wrapper.is-focused,
+.el-textarea__inner:focus {
+  box-shadow:
+    0 0 0 1px var(--ip-primary) inset,
+    var(--ip-ring);
+}
+
+.el-select__wrapper {
+  min-height: 34px;
+}
+
+.el-range-editor.el-input__wrapper {
+  min-height: 34px;
+}
+
+/* ---------- 4. 表格：表头做"标签"而不是"深色条"，行高 48 ---------- */
+.el-table {
+  --el-table-border-color: var(--ip-line-soft);
+  --el-table-header-bg-color: var(--ip-panel-2);
+  --el-table-header-text-color: var(--ip-text-2);
+  --el-table-row-hover-bg-color: var(--ip-panel-2);
+  --el-table-text-color: var(--ip-text);
+  --el-table-bg-color: transparent;
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 500;
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  padding: 11px 0;
+}
+
+.el-table td.el-table__cell {
+  padding: 13px 0;
+}
+
+.el-table .cell {
+  line-height: 1.45;
+  padding: 0 12px;
+}
+
+.el-table__inner-wrapper::before {
+  display: none;
+}
+
+.el-table--border .el-table__cell {
+  border-right-color: var(--ip-line-soft);
+}
+
+/* ---------- 5. 分页 / 标签 / 弹窗 ---------- */
+.el-pagination {
+  --el-pagination-bg-color: transparent;
+  --el-pagination-button-disabled-bg-color: transparent;
+  font-size: 12.5px;
+}
+
+.el-pagination button,
+.el-pagination .el-pager li {
+  border-radius: 6px;
+}
+
+.el-tag {
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.el-dialog {
+  border-radius: var(--ip-radius-lg);
+  box-shadow: 0 24px 60px -24px rgba(16, 24, 20, 0.4);
+}
+
+.el-drawer {
+  box-shadow: -24px 0 60px -30px rgba(16, 24, 20, 0.4);
+}
+
+.el-message-box {
+  border-radius: var(--ip-radius-lg);
+}
+
+.el-popper.is-light {
+  border-radius: 10px;
+  border-color: var(--ip-line);
+  box-shadow: var(--ip-shadow-md);
+}
+
+/* ---------- 6. 全局细节 ---------- */
+body {
+  font-feature-settings: 'tnum' 1;
+}
+
+::selection {
+  background: var(--ip-primary-weak);
+  color: var(--ip-text);
+}
+
+/* 关闭动画偏好：全局兜底，组件里各自写 transition 也一并压掉 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 表格空态：去掉默认插画，压到一行高度，与整体留白一致 */
+.el-table__empty-block { min-height: 150px; }
+.el-table .el-empty { padding: 8px 0; }
+.el-table .el-empty__image { display: none; }
+.el-table .el-empty__description p { font-size: 13px; color: var(--ip-text-3); }
