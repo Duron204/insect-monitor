@@ -54,3 +54,23 @@ def test_wrong_role_is_403() -> None:
 
 def test_selectable_ok() -> None:
     check_selectable(_row(), _settings("onnx", edge=True))  # 不抛错即通过
+
+
+def test_try_begin_model_switch_is_mutually_exclusive() -> None:
+    """同一时刻只允许一路切换：HTTP 与 WebSocket 并发时第二路应被拒绝而非交错。"""
+    from app.services.detector import DetectorService
+
+    detector = DetectorService(_settings())
+    assert detector.try_begin_model_switch() is True
+    assert detector.try_begin_model_switch() is False
+    detector.end_model_switch()
+    assert detector.try_begin_model_switch() is True
+    detector.end_model_switch()
+
+
+def test_unload_returns_to_not_loaded() -> None:
+    from app.services.detector import DetectorService
+
+    detector = DetectorService(_settings())
+    detector.unload()
+    assert detector.loaded is False

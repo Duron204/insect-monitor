@@ -24,11 +24,12 @@ logger = logging.getLogger(__name__)
 
 
 class ModelSwitchError(Exception):
-    """切换失败的可读原因；`status_code` 供 HTTP 层映射（WebSocket 只用文本）。"""
+    """切换失败的可读原因；`status_code` 供 HTTP 层映射，`code` 供 WebSocket 错误码使用。"""
 
-    def __init__(self, message: str, status_code: int = 400) -> None:
+    def __init__(self, message: str, status_code: int = 400, *, code: str | None = None) -> None:
         super().__init__(message)
         self.status_code = status_code
+        self.code = code
 
 
 def role_for(settings: Settings) -> str:
@@ -78,9 +79,11 @@ def format_error_for(row: ModelInfo, settings: Settings) -> str | None:
 def check_selectable(row: ModelInfo | None, settings: Settings) -> None:
     """切换前的静态校验；不通过抛 `ModelSwitchError`。"""
     if row is None:
-        raise ModelSwitchError("模型不存在", status_code=404)
+        raise ModelSwitchError("模型不存在", status_code=404, code="model_not_found")
     if not row.exists:
-        raise ModelSwitchError("该权重文件已不存在，请刷新模型列表", status_code=409)
+        raise ModelSwitchError(
+            "该权重文件已不存在，请刷新模型列表", status_code=409, code="model_not_found"
+        )
     error = format_error_for(row, settings)
     if error is not None:
         raise ModelSwitchError(error, status_code=400)
@@ -119,41 +122,64 @@ async def switch_to_model(
         previous_rel = ""
 
     # 切换期间拦住新推理：先换标签再换权重会出现"旧权重 + 新标签"，
-    # 每个类别 id 都会对应错的虫名。门内完成加载、换标签、写回配置；
-    # 任何一步失败都恢复旧权重 + 旧标签后再放行。
-    detector.begin_model_switch()
+    # 每个类别 id 都会对应错的虫名。门内完成加载、换标签、播种知识库、写回配置；
+    # 任何一步失败都恢复旧权重 + 旧标签后再放行。同一时刻只允许一路切换。
+    if not detector.try_begin_model_switch():
+        raise ModelSwitchError(
+            "另一个模型切换正在进行中，请稍后重试", status_code=409, code="model_busy"
+        )
+
     loaded_new = False
+
+    async def _restore() -> None:
+        """把运行态退回切换前：场景文件 → 知识库 → 权重（或卸载）。各步独立容错。
+
+        先 rollback：上一个失败若是数据库异常，会话会处于 PendingRollback，
+        不先回滚的话后面重新播种知识库会直接抛错被吞。
+        """
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            if previous and previous != target:
+                scenarios.switch_profile(previous)
+        except Exception:  # noqa: BLE001 - 回滚失败只记日志，不掩盖原始错误
+            logger.exception("模型切换回滚：还原场景 %s 失败", previous)
+        try:
+            if previous and previous != target:
+                # 场景文件还原后，把知识库副本一并换回旧场景
+                knowledge.seed_species(db)
+        except Exception:  # noqa: BLE001
+            logger.exception("模型切换回滚：重新播种知识库 %s 失败", previous)
+        try:
+            if previous_rel:
+                await to_thread.run_sync(detector.load, previous_rel)
+            elif loaded_new:
+                # 切换前本来就没加载模型：把新权重也卸掉，避免"新权重 + 旧标签"
+                detector.unload()
+        except Exception:  # noqa: BLE001
+            logger.exception("模型切换回滚：还原权重 %s 失败", previous_rel or "（未加载）")
+
     try:
         try:
             # 加载权重是阻塞操作（读盘 + 预热前向），放线程池避免卡住事件循环
             await to_thread.run_sync(detector.load, row.path)
             loaded_new = True
             scenarios.switch_profile(target)
+            # 与场景切换放在同一个 try 里：播种失败时权重/场景要一起回滚，
+            # 且必须抛 ModelSwitchError（否则 WS 侧会当成连接级异常直接断线）。
+            knowledge.seed_species(db)
         except Exception as exc:  # noqa: BLE001 - 需要把失败原因原样告诉用户
-            try:
-                if previous and previous != target:
-                    scenarios.switch_profile(previous)
-                if loaded_new and previous_rel:
-                    await to_thread.run_sync(detector.load, previous_rel)
-            except Exception:  # noqa: BLE001 - 还原失败也不该盖住真正的错误
-                logger.exception("模型切换失败后还原 %s 失败", previous_rel or "旧模型")
+            await _restore()
             raise ModelSwitchError(f"模型加载/场景切换失败：{exc}") from exc
 
-        knowledge.seed_species(db)
         try:
             # 重启后仍用这个权重：default_model 写回当前进程加载的那份 config.yaml
             scenarios.persist_default_model(settings.config_file, row.path)
         except Exception as exc:  # noqa: BLE001 - 已加载成功，只是没记住
             # 写不进去就把运行态退回旧权重，保证"进程里跑的"和"文件里记的"一致
-            try:
-                if previous and previous != target:
-                    scenarios.switch_profile(previous)
-                if previous_rel:
-                    await to_thread.run_sync(detector.load, previous_rel)
-                # profile 换回去了，知识库副本也要一起换回去（上面已经播种过新场景）
-                knowledge.seed_species(db)
-            except Exception:  # noqa: BLE001 - 回退失败时至少保留下面的原始错误
-                logger.exception("写回配置失败后回退到 %s 失败", previous_rel or "旧模型")
+            await _restore()
             raise ModelSwitchError(
                 f"无法写回 {settings.config_file.name}（{exc}），"
                 "已退回原来的模型；请检查文件权限后重试。"

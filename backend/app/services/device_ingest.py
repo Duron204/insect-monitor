@@ -52,10 +52,10 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..models import Device, DeviceIngest, Task, TaskMode, TaskStatus, utcnow
 from ..schemas import DeviceTaskIn, DeviceTaskIngestOut
-from .alerts import evaluate_task
+from .alerts import evaluate_task_safe
 from .capture import persist_frame_task
 from .imaging import from_base64_image
-from .taskmeta import load_counts
+from .taskmeta import load_counts, mark_task_failed
 
 logger = logging.getLogger("insect")
 
@@ -163,10 +163,6 @@ def _decode_image(payload: DeviceTaskIn, settings: Settings):
     return frame
 
 
-def _counts_of(task: Task) -> dict[str, int]:
-    return load_counts(task)
-
-
 def ingest_device_task(
     db: Session,
     settings: Settings,
@@ -182,7 +178,7 @@ def ingest_device_task(
             duplicate=True,
             total_objects=existing.total_objects or 0,
             unique_objects=existing.unique_objects or 0,
-            counts=_counts_of(existing),
+            counts=load_counts(existing),
         )
 
     # 解码放在占住 seq 之后：让"图坏了"这类必然重复的失败不至于每次都来回抢一遍。
@@ -212,17 +208,32 @@ def ingest_device_task(
         counts = persist_frame_task(
             db, settings, task, frame, payload.detections, payload.inference_ms
         )
-        triggered = evaluate_task(db, task)
-    except Exception as exc:  # noqa: BLE001 - 落库/写盘失败要把任务落成 FAILED
+    except Exception as exc:  # noqa: BLE001 - 落库/写盘失败要把任务落成 FAILED 并释放占位
         logger.exception("设备 %s（seq=%s）结果落库失败：task=%s", device.id, payload.seq, task.id)
         db.rollback()
         failed = db.get(Task, task.id)
-        if failed is not None:
-            failed.status = TaskStatus.FAILED
-            failed.error = f"{type(exc).__name__}: {exc}"[:500]
-            failed.finished_at = utcnow()
-            db.commit()
+        task_done = failed is not None and failed.status == TaskStatus.DONE
+        claim = db.scalars(
+            select(DeviceIngest).where(
+                DeviceIngest.device_id == device.id, DeviceIngest.seq == payload.seq
+            )
+        ).first()
+        if task_done:
+            # 极罕见：任务其实已经 commit 成功（异常发生在 commit 之后）。此时不能
+            # 释放占位，否则盒子重试会再建一条重复任务；把台账回填成已收即可。
+            if claim is not None and claim.task_id is None:
+                claim.task_id = task.id
+        else:
+            mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")
+            # 释放 (device_id, seq) 的占位：否则盒子 1 秒后的自动重试会撞上 60 秒租约
+            # 拿到 409，而被代理当成"永久拒绝"移进 dead/ 不再补发。
+            if claim is not None and claim.task_id is None:
+                db.delete(claim)
+        db.commit()
         raise HTTPException(status_code=500, detail="设备结果落库失败") from exc
+
+    # 告警评估是旁路：失败只记日志，不影响结果入库与下面的台账回填
+    triggered = evaluate_task_safe(db, task)
 
     # 回填台账：这一步之后，这个 seq 才算真正"做完"。
     # 放在 persist 之后是有意的 —— persist 已经 commit 过一次，

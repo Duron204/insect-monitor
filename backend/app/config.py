@@ -325,6 +325,8 @@ class Settings:
         if secret_file.exists():
             value = secret_file.read_text(encoding="utf-8").strip()
             if value:
+                # 老版本创建的密钥文件可能是 0644：每次读到就顺手收紧
+                harden_permissions(secret_file)
                 return value
         value = secrets.token_urlsafe(48)
         secret_file.parent.mkdir(parents=True, exist_ok=True)

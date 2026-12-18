@@ -55,7 +55,7 @@ python start_all.py
 
 - 命令里的 `python` 指你自己选定的解释器；本项目不强制虚拟环境，用别的解释器时换成对应路径即可。
 - `start_all.py` 会先检查依赖和端口，缺什么直接给出安装命令。
-- 开发/测试依赖：`python -m pip install -r requirements-dev.txt`，然后 `python -m pytest -q tests`。
+- 开发/测试依赖：`python -m pip install -r requirements-dev.txt`（含 pytest / httpx / ruff），然后 `python -m pytest -q tests`；静态检查：`ruff check --select E4,E7,E9,F backend/app scripts tests start_all.py`。
 - `tests/manual_smoke.py` 是面向“已启动服务”的集成冒烟脚本，不属于 pytest 用例：`python tests/manual_smoke.py`（可用 `BASE` 指定地址）。
 
 ### 树莓派 5（边缘端）
@@ -82,7 +82,7 @@ cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
 | `vue-frontend/` | Vue 3 前端；`dist` 由后端托管 |
 | `deploy/` | 树莓派安装脚本、systemd、`config.pi.yaml` |
 | `scripts/` | 上机预检与发布打包脚本 |
-| `tests/` | pytest 离线回归（配置、限流、API 冒烟等）；`manual_smoke.py` 需先启动服务 |
+| `tests/` | pytest 离线回归：配置/限流、API 冒烟、LoRa、模型切换、环境采样、设备上报与告警旁路、边缘代理上报语义、审计哈希链；`manual_smoke.py` 需先启动服务 |
 | `docs/` | [模块地图](docs/模块地图.md)、[部署文档](docs/部署文档.md) 与项目预览图 |
 | `weights/` | 模型权重（`.pt` / `.onnx`），不进 git，随 Releases / 离线包分发 |
 | `datasets/` | 训练/验证数据，约 1.3 GB，不分发 |
@@ -97,7 +97,7 @@ cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
 | `database` | `url` | 默认 `sqlite:///./backend/data/app.db`，WAL 模式 |
 | `storage` | `uploads_dir` / `outputs_dir` / `retention_days` | 产物留存与清理（启动清理默认关闭） |
 | `security` / `agent` | JWT、设备配对、Ed25519 | 设备令牌与登出失效（`tv`） |
-| `lora` / `environment` | `enabled` / `token`、传感器与采样间隔 | 默认关闭；LoRa 仅接收端（`enabled: true` 且 `token` 非空才接收投递）；环境传感器支持 `mock` / `sht31` |
+| `lora` / `environment` | `enabled` / `token`、传感器与采样间隔 | 默认关闭；LoRa 仅接收端（`enabled: true` 且 `token` 非空才接收投递；`/api/lora/link` 需登录）；环境传感器支持 `mock` / `sht31`（`sht31` 依赖 `smbus2`，已随 requirements 安装，仅 Linux 可导入） |
 
 ## 4. 技术栈
 

@@ -1,22 +1,22 @@
-import { computed, ref, watch } from 'vue'
-import { useUiStore } from '@/stores/ui'
+import { computed, ref } from 'vue'
 
 /**
- * 图表配色：从 CSS 变量读取，主题切换后自动重算。
+ * 图表配色：从 CSS 变量（设计令牌）读取；单一浅色主题下初始化时读一次。
  * 不引入任何 UI 库之外的依赖，也避免硬编码色值。
  */
 
+// 与 tokens.scss 的浅色令牌一致：CSS 变量读不到时（SSR / 测试 / 首帧）的兜底值
 const FALLBACK = {
-  primary: '#2f9e5f',
-  text: '#e6efe8',
-  text2: '#a9bdb0',
-  text3: '#7b9083',
-  line: '#26372c',
-  panel: '#16211b',
-  warn: '#e8a33d',
-  info: '#4a90d9',
-  danger: '#d9534f',
-  series: ['#2f9e5f', '#4fc07e', '#e8a33d', '#4a90d9', '#8e6fd0', '#c0556f', '#3fb0a5', '#9bb43a']
+  primary: '#1f6b4a',
+  text: '#16201b',
+  text2: '#4a5a51',
+  text3: '#77857c',
+  line: '#e2e8e1',
+  panel: '#ffffff',
+  warn: '#b9761a',
+  info: '#2f6bb8',
+  danger: '#c0392b',
+  series: ['#1f6b4a', '#2b8fa3', '#b9761a', '#2f6bb8', '#7a4fb8', '#b24a63', '#2f8a80', '#7a8f2e']
 }
 
 export interface ChartPalette {
@@ -39,7 +39,6 @@ function readVar(name: string, fallback: string): string {
 }
 
 export function useChartTheme() {
-  const ui = useUiStore()
   const palette = ref<ChartPalette>(buildPalette())
 
   function buildPalette(): ChartPalette {
@@ -53,7 +52,7 @@ export function useChartTheme() {
       warn: readVar('--ip-warn', FALLBACK.warn),
       info: readVar('--ip-info', FALLBACK.info),
       danger: readVar('--ip-danger', FALLBACK.danger),
-      // 色板全部走令牌：主题切换时自动换一套适配浅底的色值
+      // 色板全部走 --ip-chart-* 令牌
       series: [1, 2, 3, 4, 5, 6, 7, 8].map((i) =>
         readVar(`--ip-chart-${i}`, FALLBACK.series[i - 1] ?? FALLBACK.primary)
       )
@@ -63,18 +62,6 @@ export function useChartTheme() {
   function refresh(): void {
     palette.value = buildPalette()
   }
-
-  watch(
-    () => ui.theme,
-    () => {
-      // 等 data-theme 生效后再读变量
-      if (typeof window === 'undefined') {
-        refresh()
-        return
-      }
-      window.requestAnimationFrame(refresh)
-    }
-  )
 
   const seriesColor = computed(() => palette.value.series)
 

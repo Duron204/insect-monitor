@@ -5,7 +5,7 @@
 - 采样时间以 UTC 存库（前端负责转本地），`recorded_at` 缺省取当前时间；
 - 同一设备同一秒重复上报按 (device_id, recorded_at) 幂等更新，不新增行 ——
   LoRa 与 HTTP 双通道都可能送来同一条，这里先把去重规则定死；
-- 本轮只做中心侧接口（P0）：树莓派侧的 SHT31 采集在 P2 接上。
+- 树莓派侧的 SHT31 定时采集由 `services/environment.py` 的采样线程负责（默认关闭）。
 """
 from __future__ import annotations
 

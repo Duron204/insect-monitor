@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from ..models import Task, TaskStatus
+from sqlalchemy.orm import Session
+
+from ..models import Task, TaskStatus, utcnow
 
 
 def dump_counts(counts: dict[str, int]) -> str:
@@ -44,6 +46,21 @@ def video_progress(frame_count: int, total_frames: int) -> float:
     if total_frames <= 0:
         return 0.0
     return min(100.0, round(frame_count / float(total_frames) * 100.0, 1))
+
+
+def mark_task_failed(db: Session, task_id: int, error: str) -> bool:
+    """把**未完成**的任务落成 FAILED，返回是否真的改写（不 commit，调用方提交）。
+
+    已 DONE 的任务绝不能被失败路径改写（告警评估等后续步骤出错时尤其重要）；
+    已 FAILED 的也保持不变。检测、抓拍、设备上报三处失败路径共用这一份判据。
+    """
+    row = db.get(Task, task_id)
+    if row is None or row.status in (TaskStatus.DONE, TaskStatus.FAILED):
+        return False
+    row.status = TaskStatus.FAILED
+    row.error = (error or "")[:500]
+    row.finished_at = utcnow()
+    return True
 
 
 def detection_to_row_kwargs(det: Any, task_id: int, frame_index: int) -> dict[str, Any]:

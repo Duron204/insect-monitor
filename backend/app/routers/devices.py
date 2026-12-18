@@ -157,8 +157,8 @@ _poll_mismatch_logs: dict[str, deque[float]] = {}
 # 我们无从知道他在瞄哪台设备，也就没有"那个码"可以作废。
 #
 # 诚实记下**没有**设防的部分：限流是按账号算的，所以注册大量小号分布式地猜
-# 是绕得过去的。这一层留到真上公网时用共享存储 + 注册限流一起做（见 README 的
-# 局限性清单）。当前目标是单农场局域网，先把形状做对。
+# 是绕得过去的（注册接口已按来源 IP 限流，见 auth.py；能绕过的只剩多 IP）。
+# 公网部署仍应收紧来源并考虑共享存储限流。当前目标是单农场局域网，先把形状做对。
 
 
 def _too_fast(bucket: dict, key, limit: float, window: float, now: float) -> bool:
@@ -487,7 +487,6 @@ def pair_poll(
         # hardware_id 在猜"或者"盒子与中心版本不一致"，两种都得有人看见。
         # 但**按硬件每分钟只记一条**：它可能被按轮询频率（2 秒一次）重复触发，
         # 也能被人拿着一个已知 serial 故意刷，而每秒一行日志会把它想提示的人埋掉。
-        # 复数的成因见 _MAX_POLL_MISMATCH_LOGS_PER_MIN。
         if not _too_fast(_poll_mismatch_logs, hardware_id, 1.0, 60.0, datetime.now().timestamp()):
             logger.warning(
                 "配对轮询的凭证不匹配（hardware_id=%s，设备 %s）；"
@@ -646,6 +645,10 @@ def bind_device(
             status_code=status.HTTP_409_CONFLICT,
             detail="该设备刚刚已被其他账号绑定，请刷新后重试",
         )
+    # 先提交业务写（条件 UPDATE 已持有 SQLite 写锁），再落审计：
+    # 审计走自己的独立写事务，若此时本会话还攥着未提交写事务，两边会互相等锁。
+    db.commit()
+    db.refresh(device)
     audit.record_safe(
         db,
         "device_bind",
@@ -653,8 +656,6 @@ def bind_device(
         target=f"device:{device.id}",
         detail={"hardware_id": device.hardware_id, "name": device.name},
     )
-    db.commit()
-    db.refresh(device)
 
     _clear_bucket(_attempts_by_user, user.id)
     return _to_out(device, _hub(request), now)
@@ -781,6 +782,9 @@ def unbind_device(
     device.pairing_secret_hash = None
     device.pending_token_secret_hash = None
     device.last_seen_at = None
+    # 先提交业务写，再落审计（独立事务）：业务 commit 失败时不会留下"已解绑"的假审计
+    db.commit()
+    db.refresh(device)
     audit.record_safe(
         db,
         "device_unbind",
@@ -788,8 +792,6 @@ def unbind_device(
         target=f"device:{device.id}",
         detail={"hardware_id": device.hardware_id, "name": device.name},
     )
-    db.commit()
-    db.refresh(device)
 
     hub = _hub(request)
     if hub is not None:

@@ -28,9 +28,11 @@ import numpy as np
 
 from ..config import LocalCameraConfig, Settings
 from ..models import Task, TaskMode, TaskStatus, utcnow
+from .alerts import evaluate_task_safe
 from .capture import persist_frame_task
 from .detector import DetectorService
 from .hostinfo import describe_host
+from .taskmeta import mark_task_failed
 
 logger = logging.getLogger("insect.localcam")
 
@@ -624,19 +626,16 @@ class LocalCameraService:
                 counts = persist_frame_task(
                     db, self._settings, task, frame, result.detections, result.inference_ms
                 )
-                from .alerts import evaluate_task  # 局部导入避免模块级循环依赖
-
-                triggered = evaluate_task(db, task)
             except Exception as exc:
-                # 推理/写盘/落库任一步失败都要把任务落成 FAILED，不能留在 RUNNING
+                # 推理/写盘/落库任一步失败都要把任务落成 FAILED，不能留在 RUNNING；
+                # 已 DONE 的任务由 mark_task_failed 守卫，不会被这里改写。
                 db.rollback()
-                failed = db.get(Task, task.id)
-                if failed is not None:
-                    failed.status = TaskStatus.FAILED
-                    failed.error = f"{type(exc).__name__}: {exc}"[:500]
-                    failed.finished_at = utcnow()
-                    db.commit()
+                mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")
+                db.commit()
                 raise
+
+            # 告警是旁路：评估失败只记日志，任务已 DONE 不受影响
+            triggered = evaluate_task_safe(db, task)
 
             forwarded = False
             if on_result is not None:

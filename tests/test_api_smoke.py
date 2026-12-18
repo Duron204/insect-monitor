@@ -9,8 +9,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import DatabaseConfig, ServerConfig, Settings
+from app.config import DatabaseConfig, InferenceConfig, ServerConfig, Settings
 from app.main import create_app
+from app.models import User
 from app.services import throttle
 
 
@@ -79,6 +80,49 @@ def test_authenticated_empty_stats_and_tasks(client: TestClient) -> None:
     assert body.get("items") == []
 
 
+def test_delete_task_commits_then_writes_audit(client: TestClient) -> None:
+    """删除任务：业务先 commit，再在独立事务写审计（链上不能先有“已删除”假记录）。"""
+    from app.models import AuditLog, Task, TaskMode, TaskStatus, utcnow
+
+    token = _register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    db = client.app.state.session_factory()
+    try:
+        uid = db.query(User).filter_by(username="alice").one().id
+        task = Task(
+            user_id=uid,
+            mode=TaskMode.IMAGE,
+            status=TaskStatus.DONE,
+            started_at=utcnow(),
+            total_objects=0,
+            unique_objects=0,
+        )
+        db.add(task)
+        db.commit()
+        task_id = task.id
+    finally:
+        db.close()
+
+    r = client.delete(f"/api/tasks/{task_id}", headers=headers)
+    assert r.status_code == 204, r.text
+
+    db = client.app.state.session_factory()
+    try:
+        assert db.get(Task, task_id) is None
+        row = (
+            db.query(AuditLog)
+            .filter_by(action="task_delete", target=f"task:{task_id}")
+            .one_or_none()
+        )
+        assert row is not None
+        # 审计链仍然完整
+        from app.services import audit as audit_service
+
+        assert audit_service.verify(db)["ok"] is True
+    finally:
+        db.close()
+
+
 def test_edge_login_disabled_on_center(client: TestClient) -> None:
     r = client.post("/api/auth/edge")
     assert r.status_code == 404
@@ -111,3 +155,52 @@ def test_change_password_revokes_old_tokens_and_returns_new(client: TestClient) 
         client.post("/api/auth/login", json={"username": "alice", "password": "newpass456"}).status_code
         == 200
     )
+
+
+def test_edge_login_survives_logout_and_token_version_bump(tmp_path: Path) -> None:
+    """边缘端自动登录令牌必须带 tv：登出/改密后重新 /auth/edge 仍能拿到可用令牌。"""
+    throttle.reset()
+    settings = Settings(
+        project_root=tmp_path,
+        config_file=tmp_path / "config.yaml",
+        data_dir=tmp_path / "runtime-data",
+        template_dir=tmp_path / "scene",
+        server=ServerConfig(serve_frontend=False, edge_mode=True),
+        database=DatabaseConfig(url=f"sqlite:///{(tmp_path / 'app.db').as_posix()}"),
+        inference=InferenceConfig(preload=False),
+    )
+    with TestClient(create_app(settings)) as c:
+        r = c.post("/api/auth/edge")
+        assert r.status_code == 200, r.text
+        headers = {"Authorization": f"Bearer {r.json()['access_token']}"}
+        assert c.get("/api/auth/me", headers=headers).status_code == 200
+        # 边缘端也能看本机边缘代理状态（配对码入口）
+        assert c.get("/api/system/agent", headers=headers).status_code == 200
+
+        # 登出会 bump token_version：旧令牌失效
+        assert c.post("/api/auth/logout", headers=headers).status_code == 200
+        assert c.get("/api/auth/me", headers=headers).status_code == 401
+
+        # 重新自动登录拿到的令牌必须携带新的 tv，不能仍被 401 挡死
+        r2 = c.post("/api/auth/edge")
+        assert r2.status_code == 200, r2.text
+        headers2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+        assert c.get("/api/auth/me", headers=headers2).status_code == 200
+
+        # 模拟改密/再次吊销（token_version +1）：旧令牌失效，重新 /auth/edge 依然可用
+        db = c.app.state.session_factory()
+        try:
+            user = db.query(User).filter_by(username="edge-local").one()
+            user.token_version = int(user.token_version or 0) + 1
+            db.commit()
+        finally:
+            db.close()
+        assert c.get("/api/auth/me", headers=headers2).status_code == 401
+        r3 = c.post("/api/auth/edge")
+        assert r3.status_code == 200, r3.text
+        assert (
+            c.get(
+                "/api/auth/me", headers={"Authorization": f"Bearer {r3.json()['access_token']}"}
+            ).status_code
+            == 200
+        )

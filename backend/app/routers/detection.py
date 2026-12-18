@@ -35,7 +35,7 @@ from ..schemas import (
     ImageQualityOut,
     VideoAcceptedOut,
 )
-from ..services.alerts import evaluate_task
+from ..services.alerts import evaluate_task_safe
 from ..services.detector import DetectorService
 from ..services.imaging import count_by_class, decode_image, draw_detections, save_image
 from ..services.quality import coverage as coverage_metrics
@@ -47,7 +47,7 @@ from ..services.storage import (
     task_dir,
     url_for_output,
 )
-from ..services.taskmeta import detection_to_row_kwargs, dump_counts
+from ..services.taskmeta import detection_to_row_kwargs, dump_counts, mark_task_failed
 from ..services.video import process_video_task
 
 logger = logging.getLogger("insect")
@@ -173,17 +173,15 @@ def _new_task(
 def _mark_task_failed(db: Session, task_id: int, error: str) -> None:
     """把卡在 RUNNING 的任务落成 FAILED（失败路径专用，自身出错只记日志）。
 
-    以前单图/批量检测中途抛异常（模型未加载、盘满、写库失败）时，任务行会一直停在
-    running，界面进度条永远转圈，直到下次重启才被 reset_stale_tasks 收走。
+    判据在 `taskmeta.mark_task_failed`（已 DONE 不改写）；以前单图/批量检测中途
+    抛异常（模型未加载、盘满、写库失败）时，任务行会一直停在 running。
     """
     try:
         db.rollback()
-        row = db.get(Task, task_id)
-        if row is not None and row.status not in (TaskStatus.DONE, TaskStatus.FAILED):
-            row.status = TaskStatus.FAILED
-            row.error = error[:500]
-            row.finished_at = utcnow()
+        if mark_task_failed(db, task_id, error):
             db.commit()
+        else:
+            db.rollback()
     except Exception:  # noqa: BLE001 - 兜底失败不能盖住原始异常
         logger.exception("标记任务 %s 失败时出错", task_id)
         db.rollback()
@@ -250,7 +248,7 @@ async def detect_image(
         task.finished_at = utcnow()
         db.commit()
         # 与设备上报路径保持一致：任务完成后评估一次告警规则
-        evaluate_task(db, task)
+        evaluate_task_safe(db, task)
 
         # 统一链路：Pi 上的网页上传也走设备上报队列，让中心看到同一条结果。
         # 中心机 agent.enabled=false，report_web_upload 会直接返回 False。
@@ -337,8 +335,13 @@ async def detect_batch(
     )
 
     started = time.perf_counter()
-    directory = task_dir(settings, task.id) / "batch"
-    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        directory = task_dir(settings, task.id) / "batch"
+        directory.mkdir(parents=True, exist_ok=True)
+    except Exception as exc:  # noqa: BLE001 - 初始化失败也要把任务落成 FAILED
+        logger.exception("批量检测目录创建失败：task=%s", task.id)
+        _mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")
+        raise HTTPException(status_code=500, detail=f"批量检测初始化失败：{exc}") from exc
 
     items: list[BatchItemOut] = []
     aggregate: dict[str, int] = {}
@@ -421,7 +424,7 @@ async def detect_batch(
         if failed:
             task.error = f"{failed} 个文件处理失败"
         db.commit()
-        evaluate_task(db, task)
+        evaluate_task_safe(db, task)
     except Exception as exc:  # noqa: BLE001 - 落库失败也要把任务标成 FAILED
         logger.exception("批量检测落库失败：task=%s", task.id)
         _mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")

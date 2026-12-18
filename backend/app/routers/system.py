@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
 
-from ..deps import get_current_user, require_center
+from ..deps import get_current_user
 from ..models import User
 from ..schemas import AgentStatusOut, HostStatusOut
 from ..services.hostinfo import collect_host_metrics
@@ -48,7 +48,7 @@ def host_status(
     return HostStatusOut.model_validate(metrics)
 
 
-@router.get("/agent", response_model=AgentStatusOut, dependencies=[Depends(require_center)])
+@router.get("/agent", response_model=AgentStatusOut)
 def agent_status(
     request: Request,
     _: User = Depends(get_current_user),

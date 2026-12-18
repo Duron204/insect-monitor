@@ -21,6 +21,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..deps import get_current_user, get_db, require_center
@@ -66,6 +67,14 @@ def _naive_utc(value: datetime | None) -> datetime | None:
     return value
 
 
+def _iso_utc(value: datetime | None) -> str | None:
+    """库里存的是 naive UTC；出接口补 `Z`（其余接口由 ORMModel 序列化器统一补）。
+
+    不补的话前端 `new Date(value)` 会按浏览器本地时间解析，UTC+8 下显示早 8 小时。
+    """
+    return f"{value.isoformat()}Z" if value is not None else None
+
+
 @router.post("/detection")
 def ingest(body: LoRaIn, request: Request, db: Session = Depends(get_db)) -> dict:
     _require_enabled(request)
@@ -93,7 +102,13 @@ def ingest(body: LoRaIn, request: Request, db: Session = Depends(get_db)) -> dic
             recorded_at=_naive_utc(body.recorded_at),
         )
     )
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # 并发重复投递：另一个请求刚插入了同一 (device_id, seq)。唯一约束兜底，
+        # 这里按幂等语义回 duplicate 而不是 500。
+        db.rollback()
+        return {"status": "duplicate", "seq": body.seq}
     return {"status": "ok", "seq": body.seq}
 
 
@@ -109,8 +124,8 @@ def link(
     return {
         "total": total,
         "last_seq": last.seq if last else None,
-        "last_at": last.created_at.isoformat() if last else None,
+        "last_at": _iso_utc(last.created_at if last else None),
         "last_rssi": last.rssi if last else None,
         "last_snr": last.snr if last else None,
-        "server_time": utcnow().isoformat(),
+        "server_time": _iso_utc(utcnow()),
     }

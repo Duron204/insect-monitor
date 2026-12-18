@@ -78,7 +78,7 @@
 .hero-art {
   position: relative;
   height: 176px;
-  border: 1px solid var(--ip-line);
+  border: 1px solid var(--ip-line-soft);
   border-radius: var(--ip-radius);
   background:
     radial-gradient(120% 90% at 85% 8%, var(--ip-primary-weak) 0%, transparent 55%),
@@ -168,10 +168,5 @@
   50% {
     transform: rotate(0.5deg);
   }
-}
-
-/* 深浅主题下的氛围微调 */
-[data-theme='light'] & {
-  border-color: var(--ip-line-soft);
 }
 </style>

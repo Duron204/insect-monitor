@@ -480,6 +480,8 @@ class EdgeAgentService:
         try:
             if self._signing_key_path.exists():
                 raw = self._signing_key_path.read_bytes()
+                # 老版本留下的私钥文件可能是 0644：读到就顺手收紧
+                harden_permissions(self._signing_key_path)
                 self._signing_key = Ed25519PrivateKey.from_private_bytes(raw)
             else:
                 key = Ed25519PrivateKey.generate()
@@ -950,8 +952,9 @@ class EdgeAgentService:
             # 令牌被解绑吊销了。清掉令牌回配对 —— 别在这里退避重试，
             # 一个作废的令牌重试一万次也还是 403。
             raise TokenRejected(f"上报被拒（HTTP {status}）：{body.get('detail') or body}")
-        # 408/429 是"现在不行"，其余 4xx 是"这条数据不行"：重试不会变好。
-        if 400 <= status < 500 and status not in (408, 429):
+        # 408/409/429 是"现在不行"（409 = 中心正持有同一 seq 的占位，租约内或另一路
+        # 正在处理）：退避后重试。其余 4xx 才是"这条数据不行"，重试不会变好，移入 dead/。
+        if 400 <= status < 500 and status not in (408, 409, 429):
             raise PermanentUploadError(
                 f"上报被拒（HTTP {status}）：{body.get('detail') or body}"
             )

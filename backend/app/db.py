@@ -81,18 +81,12 @@ def get_engine() -> Engine:
 def session_factory() -> sessionmaker[Session]:
     """返回 sessionmaker（**是工厂，不是 Session**）。
 
-    易踩坑：`session_factory()` 得到的是 maker，必须再调用一次才是 Session。
-    为免误用，新代码请直接用 `new_session()`。
+    易踩坑：`session_factory()` 得到的是 maker，必须再调用一次才是 Session
+    （`session_factory()()` 或 `maker()`）。
     """
     if _SessionLocal is None:
         raise RuntimeError("会话工厂尚未初始化，请先调用 init_engine()")
     return _SessionLocal
-
-
-def new_session() -> Session:
-    """直接取得一个 Session。"""
-    maker = session_factory()
-    return maker()
 
 
 def create_all() -> None:

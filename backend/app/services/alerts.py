@@ -155,3 +155,20 @@ def evaluate_task(db: OrmSession, task: Task) -> list[Alert]:
     if created:
         db.commit()
     return created
+
+
+def evaluate_task_safe(db: OrmSession, task: Task) -> list[Alert]:
+    """旁路版告警评估：失败只记日志并回滚未提交的告警，不影响已入库的检测结果。
+
+    告警是在任务已经 commit 为 DONE 之后才评估的；若评估抛异常再被上层当失败处理，
+    会把一条已完成的任务改写成 FAILED（或让设备上报返回 500 触发重复重试）。
+    """
+    try:
+        return evaluate_task(db, task)
+    except Exception as exc:  # noqa: BLE001 - 告警失败不能反噬检测结果
+        logger.warning("告警规则评估失败（不影响检测结果）：task=%s %s", getattr(task, "id", "?"), exc)
+        try:
+            db.rollback()
+        except Exception:  # noqa: BLE001
+            pass
+        return []

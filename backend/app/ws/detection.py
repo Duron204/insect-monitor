@@ -38,7 +38,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from ..models import Detection as DetectionRow
 from ..models import ModelInfo, Task, TaskMode, TaskStatus, User, utcnow
 from ..security import decode_access_token
-from ..services.alerts import evaluate_task
+from ..services.alerts import evaluate_task_safe
 from ..services.imaging import from_base64_image
 from ..services.model_switch import (
     ModelSwitchError,
@@ -54,6 +54,10 @@ router = APIRouter()
 _AUTH_TIMEOUT_S = 15.0
 _CLOSE_AUTH_REQUIRED = 4401
 _CLOSE_BAD_MESSAGE = 4400
+
+#: 长连接建立后的复核间隔（秒）：登出/改密会让 token_version +1，已打开的连接
+#: 也要在下一个周期内断开，不能靠握手时校验一次就永久有效。
+_AUTH_RECHECK_S = 10.0
 
 # 摄像头会话的框级明细抽样：每 N 帧记录一次，并设总行数上限。
 # 摄像头 10fps 长时间开着，若每帧都写，几分钟就是几万行；
@@ -151,7 +155,7 @@ def _finalize_camera_task(app: Any, task_id: int, session: DetectionSession) -> 
         task.finished_at = utcnow()
         db.commit()
         # 与其他模式保持一致：任务完成后评估一次告警规则
-        return len(evaluate_task(db, task))
+        return len(evaluate_task_safe(db, task))
     finally:
         db.close()
 
@@ -175,11 +179,31 @@ def _authenticate(token: str | None, app: Any) -> User | None:
         user = db.get(User, user_id)
         if user is None or not user.is_active:
             return None
+        # 初始口令未改的账号与 HTTP 侧同口径：只允许改密/登出/看自己，不能开检测连接
+        if bool(user.must_reset_password):
+            return None
         # 与 deps.get_current_user 同一口径：登出后 token_version 自增，
         # 旧令牌（含其 tv）立即失效，不能靠长连接绕过去。
         if int(user.token_version or 0) != token_tv:
             return None
         return user
+    finally:
+        db.close()
+
+
+def _session_still_valid(app: Any, user_id: int, token_version: int) -> bool:
+    """长连接期间的轻量复核：账号仍启用、没被登出/改密吊销（tv 未变）。
+
+    查询失败按"仍有效"处理：一次瞬时数据库错误不该把正在推流的页面踢下线。
+    """
+    db = app.state.session_factory()
+    try:
+        user = db.get(User, user_id)
+        if user is None or not user.is_active or bool(user.must_reset_password):
+            return False
+        return int(user.token_version or 0) == token_version
+    except Exception:  # noqa: BLE001
+        return True
     finally:
         db.close()
 
@@ -268,6 +292,9 @@ async def detection_socket(websocket: WebSocket) -> None:
     # 摄像头会话对应的任务 id 与明细写入进度（抽样用）
     camera_task_id: int | None = None
     camera_state: dict[str, int] = {"rows": 0}
+    # 长连接期间的会话复核：记下握手时的 token_version，定期比对
+    auth_tv = int(getattr(user, "token_version", 0) or 0)
+    next_auth_check = time.monotonic() + _AUTH_RECHECK_S
     # update_params 可能先于首帧到达：先记住**本连接**的选择，建会话时生效。
     # 不再写 detector 的全局默认值 —— 否则一个连的滑块会改掉其它连、
     # 以及之后所有 HTTP 上传的阈值（全局污染）。
@@ -304,6 +331,12 @@ async def detection_socket(websocket: WebSocket) -> None:
             event = await websocket.receive()
             if event.get("type") == "websocket.disconnect":
                 break
+            if time.monotonic() >= next_auth_check:
+                next_auth_check = time.monotonic() + _AUTH_RECHECK_S
+                if not _session_still_valid(app, user.id, auth_tv):
+                    await _send_error(websocket, "unauthorized", "登录状态已失效，请重新登录")
+                    await websocket.close(code=_CLOSE_AUTH_REQUIRED)
+                    break
             text = event.get("text")
             if text is None:
                 await _send_error(websocket, "bad_message", "只接受文本 JSON 帧")
@@ -370,13 +403,14 @@ async def detection_socket(websocket: WebSocket) -> None:
                             settings=current_settings, detector=detector, db=db, row=row
                         )
                     except ModelSwitchError as exc:
-                        code = (
-                            "model_not_found"
-                            if exc.status_code in (404, 409)
-                            else "model_load_failed"
+                        await _send_error(
+                            websocket, exc.code or "model_load_failed", str(exc)
                         )
-                        await _send_error(websocket, code, str(exc))
                         continue
+                    if session is not None:
+                        # 会话中途换模型：只清旧模型的跟踪轨迹与「类别 id → 名称」缓存，
+                        # 保留累计帧号与计数（同一任务里已抽样的明细仍按原 frame_index）。
+                        session.on_model_changed()
                 finally:
                     db.close()
                 await websocket.send_json(

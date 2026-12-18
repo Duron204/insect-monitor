@@ -112,5 +112,9 @@ def test_ingest_idempotent_and_link_requires_login(tmp_path: Path) -> None:
         token = _register_and_login(c)
         r3 = c.get("/api/lora/link", headers={"Authorization": f"Bearer {token}"})
         assert r3.status_code == 200, r3.text
-        assert r3.json()["total"] == 1
-        assert r3.json()["last_seq"] == 7
+        body3 = r3.json()
+        assert body3["total"] == 1
+        assert body3["last_seq"] == 7
+        # 时间是 naive UTC 入库：出接口必须带 Z，前端 new Date() 才能按 UTC 正确显示
+        assert body3["last_at"].endswith("Z")
+        assert body3["server_time"].endswith("Z")

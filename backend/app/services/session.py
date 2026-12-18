@@ -68,6 +68,15 @@ class DetectionSession:
         self.class_name_by_id.clear()
         self.started_at = time.time()
 
+    def on_model_changed(self) -> None:
+        """会话中途切换模型：只清跟踪轨迹与「类别 id → 名称」缓存。
+
+        与 `reset()` 的区别：不清累计帧号与计数（同一个任务已经落库的抽样明细
+        还挂在原来的 frame_index 上，清零会让帧号重新从 1 开始重复）。
+        """
+        self.tracker.reset()
+        self.class_name_by_id.clear()
+
     # ---------------------------------------------------------------- 主流程
     def process(
         self,

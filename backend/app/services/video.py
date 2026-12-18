@@ -27,7 +27,7 @@ import numpy as np
 from ..config import Settings
 from ..models import Detection as DetectionRow
 from ..models import Task, TaskStatus, utcnow
-from .alerts import evaluate_task
+from .alerts import evaluate_task_safe
 from .detector import DetectorService
 from .imaging import draw_detections
 from .storage import task_dir, url_for_output
@@ -257,7 +257,7 @@ def process_video_task(
             task.result_video_path = url_for_output(task_id, "annotated.mp4")
         db.commit()
         # 与其他模式一致：任务完成后评估一次告警规则
-        evaluate_task(db, task)
+        evaluate_task_safe(db, task)
 
     except Exception as exc:  # noqa: BLE001 - 后台任务必须把失败落到记录里
         try:

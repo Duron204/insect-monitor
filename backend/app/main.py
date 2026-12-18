@@ -82,8 +82,9 @@ _FRAME_MAX_AGE_S = 30.0
 # ---- 安全响应头 -------------------------------------------------------------
 #
 # 前端是同源托管的 SPA：没有第三方 CDN、字体、脚本，所以可以给很紧的 CSP。
-# 唯一例外是 index.html 里那段"启动前把主题写进 <html>"的内联脚本（防白屏闪烁），
-# 用 sha256 白名单放行 —— 比 `'unsafe-inline'` 精确得多，改脚本内容哈希自然失效。
+# 内联脚本只允许白名单里的 sha256（见 _content_security_policy）；当前 index.html
+# 已不含内联脚本，白名单为空 → script-src 只剩 'self'。保留该机制是为了以后若再加
+# 启动脚本时不必退回 'unsafe-inline'。
 _SECURITY_HEADERS: dict[str, str] = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -104,20 +105,21 @@ _CSP_BASE = (
     "frame-ancestors 'none'"
 )
 
-#: 匹配**没有 src 属性**的内联 <script>（Vite 产物里只有 index.html 的主题脚本）。
+#: 匹配**没有 src 属性**的内联 <script>（通用机制：当前 index.html 不含内联脚本，
+#: 白名单为空；以后若加启动脚本无需退回 'unsafe-inline'）。
 _INLINE_SCRIPT_RE = re.compile(
     r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL
 )
 
 
 def _inline_script_hashes(index_html: Path) -> list[str]:
-    """把 index.html 里的内联脚本压成 CSP 可用的 sha256 白名单。
+    """把 index.html 里的内联脚本压成 CSP 可用的 sha256 白名单（没有则返回空）。
 
     **必须按浏览器看到的原始字节计算**：CSP 的 sha256 是对 `<script>` 与
     `</script>` 之间那段文本**原样**（含缩进/换行，不做 strip、不做换行归一化）
     取哈希。这里用 `read_bytes().decode()` 而不是 `read_text()`，因为后者的
-    通用换行会把 CRLF 折成 LF，算出来的哈希与浏览器不一致 —— 结果就是主题
-    脚本被 CSP 拦掉（页面仍能开，但首屏主题闪烁）。
+    通用换行会把 CRLF 折成 LF，算出来的哈希与浏览器不一致 —— 结果就是内联
+    脚本被 CSP 拦掉（页面仍能开，但脚本不执行）。
     """
     try:
         html = index_html.read_bytes().decode("utf-8")
@@ -137,7 +139,7 @@ def _inline_script_hashes(index_html: Path) -> list[str]:
 
 
 def _content_security_policy(dist: Path | None) -> str:
-    """按**将要托管的那份** index.html 生成 CSP（内联主题脚本按哈希放行）。"""
+    """按**将要托管的那份** index.html 生成 CSP（内联脚本按哈希放行；没有则只有 'self'）。"""
     script_src = "'self'"
     if dist is not None:
         hashes = _inline_script_hashes(dist / "index.html")

@@ -18,3 +18,4 @@ starlette>=0.40,<0.51
 anyio>=3.6,<5
 websockets>=14
 onnxruntime==1.26.0
+smbus2>=0.5

@@ -269,7 +269,6 @@ else
     cp "$CONFIG_TEMPLATE" "$CONFIG_TARGET"
     log "已写入 $CONFIG_TARGET（来自 deploy/config.pi.yaml）"
 fi
-chmod 0644 "$CONFIG_TARGET"
 # 防止通过 Windows 传输过、带 CRLF 的配置把 YAML 解析搞坏
 sed -i 's/\r$//' "$CONFIG_TARGET"
 
@@ -283,6 +282,8 @@ if [ -n "$AGENT_NAME" ]; then
     sed -i "s|^  name: .*|  name: ${ESC_NAME}|" "$CONFIG_TARGET"
     log "config.yaml 的 agent.name 已设为 $AGENT_NAME"
 fi
+# sed -i 是写新文件再替换，权限会回落为默认值：所有 sed 改完之后再收紧权限
+chmod 0600 "$CONFIG_TARGET"
 
 # 读出最终生效的中心地址（用于 unit 同步与"是否启动"的判断）
 CONFIGURED_CENTER="$(sed -n 's/^  center_url:[[:space:]]*//p' "$CONFIG_TARGET" | head -n 1 | sed 's/[[:space:]]*#.*$//; s/[[:space:]]*$//')"
@@ -308,7 +309,8 @@ mkdir -p "$REPO_DIR/backend/data" "$REPO_DIR/outputs" "$REPO_DIR/uploads"
 # 上传模型要写入 weights/（都是同目录临时文件 + rename，需要目录写权限）。
 # 只 chown 运行期子目录的话，项目目录若由 root 解压，切模型会直接 400。
 chown -R "$SERVICE_USER:$SERVICE_GROUP" "$REPO_DIR"
-chmod 0644 "$CONFIG_TARGET"
+# config.yaml 里可能写了 auth.jwt_secret / lora.token：只给属主读写（Web 切模型时由属主改写）
+chmod 0600 "$CONFIG_TARGET"
 # 项目根可读可执行（属主可写）
 chmod 0755 "$REPO_DIR"
 

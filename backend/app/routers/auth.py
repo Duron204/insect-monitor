@@ -162,7 +162,9 @@ def edge_login(
         secret=settings.resolved_jwt_secret,
         expires_hours=24 * 365 * 10,
         algorithm=settings.auth.algorithm,
-        extra={"username": user.username, "scope": "edge"},
+        # 必须带 tv：登出/改密会把 edge-local 的 token_version +1，不带 tv 的新令牌
+        # 会被 get_current_user 按 tv=0 判失效，边缘网页从此 401 锁死（随机口令无法登录）。
+        extra={"username": user.username, "scope": "edge", "tv": int(user.token_version or 0)},
     )
     return TokenOut(
         access_token=token,
@@ -199,9 +201,10 @@ def login(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_BAD_CREDENTIALS)
 
     user.last_login_at = utcnow()
-    audit.record_safe(db, "login", actor=user, target=f"ip={ip}")
     db.commit()
     db.refresh(user)
+    # 审计走独立事务：放在业务 commit 之后，避免业务失败却留下"已登录"记录
+    audit.record_safe(db, "login", actor=user, target=f"ip={ip}")
     return _to_token_out(user, settings)
 
 

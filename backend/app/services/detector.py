@@ -129,6 +129,10 @@ class DetectorService:
         # 切换模型时置位：推理先等"权重+标签"一起换完再进锁，避免用新权重
         # 配旧标签这类错位。只在模型管理接口里短暂置位，正常推理几乎不等待。
         self._switch_gate = threading.Event()
+        # 同一时刻只允许一路切换（HTTP /api/models/select 与 WebSocket select_model
+        # 共用）：try_begin_model_switch 非阻塞抢锁，抢不到返回 False，由调用方提示稍后重试。
+        # 没有它时两路切换会交错 load/switch_profile/seed，出现"新权重 + 旧标签"。
+        self._switch_lock = threading.Lock()
         self._conf: float = float(settings.inference.conf)
         self._iou: float = float(settings.inference.iou)
         self._fallback_reason: str | None = None
@@ -240,12 +244,38 @@ class DetectorService:
                 self._load_error = None
             self.load()
 
-    def begin_model_switch(self) -> None:
-        """开始切换模型：新推理在门外等，直到权重与标签都就绪。"""
+    def try_begin_model_switch(self) -> bool:
+        """非阻塞地取得切换互斥并拦住新推理；已有另一路在切换时返回 False。
+
+        不阻塞等待是为了不在事件循环里死等：慢的是权重加载（秒级），
+        第二个切换请求直接得到 409「正在切换，稍后重试」比排队更友好。
+        """
+        if not self._switch_lock.acquire(blocking=False):
+            return False
         self._switch_gate.set()
+        return True
 
     def end_model_switch(self) -> None:
-        self._switch_gate.clear()
+        """清切换门并释放互斥；无论切换成功失败都必须调用（调用方放 finally）。"""
+        try:
+            self._switch_gate.clear()
+        finally:
+            self._switch_lock.release()
+
+    def unload(self) -> None:
+        """卸载当前权重（回到「未加载」状态）。
+
+        切换前本就没加载任何模型时，写回配置失败的回滚要回到这个状态；
+        否则"新权重 + 已切回旧标签"会留在内存里。
+        """
+        with self._load_lock, self._lock:
+            self._backend = None
+            self._model_path = None
+            # 回到"未加载"时展示名也回到配置的后端名，不残留旧模型的 name
+            self._backend_name = self._settings.inference.backend
+            self._load_error = None
+            self._load_error_at = 0.0
+            self._fallback_reason = None
 
     @property
     def loaded(self) -> bool:
