@@ -27,6 +27,7 @@ const alerts = useAlertsStore()
 
 const status = ref<StatusFilter>('unacked')
 const level = ref('')
+const ruleFilter = ref('')
 const rows = ref<AlertOut[]>([])
 const rules = ref<AlertRulesOut | null>(null)
 const loading = ref(false)
@@ -36,21 +37,47 @@ const ackingId = ref<number | null>(null)
 const ackingAll = ref(false)
 const showRules = ref(false)
 
-const LEVEL_OPTIONS = [
-  { value: '', label: '全部级别' },
-  { value: 'critical', label: '严重' },
-  { value: 'warn', label: '警告' },
-  { value: 'info', label: '提示' }
-]
-
 const STATUS_TABS: Array<{ value: StatusFilter; label: string }> = [
   { value: 'unacked', label: '未确认' },
   { value: 'all', label: '全部' }
 ]
 
+const SEVERITY_ITEMS: Array<{ value: string; label: string; tone: 'off' | 'err' | 'warn' | 'info' }> = [
+  { value: '', label: '全部', tone: 'off' },
+  { value: 'critical', label: '严重', tone: 'err' },
+  { value: 'warn', label: '警告', tone: 'warn' },
+  { value: 'info', label: '提示', tone: 'info' }
+]
+
 const unackedCount = computed(() => rows.value.filter((row) => !row.acked).length)
 const ruleCount = computed(() => rules.value?.rules?.length ?? 0)
 const webhookOn = computed(() => rules.value?.webhook?.enabled === true)
+
+const ruleOptions = computed(() => {
+  const names = new Set<string>()
+  for (const row of rows.value) {
+    if (row.rule) names.add(row.rule)
+  }
+  return Array.from(names)
+})
+
+const displayedRows = computed(() =>
+  rows.value.filter(
+    (row) =>
+      (!level.value || row.level === level.value) &&
+      (!ruleFilter.value || row.rule === ruleFilter.value)
+  )
+)
+const hasClientFilter = computed(() => Boolean(level.value || ruleFilter.value))
+
+function countForLevel(value: string): number {
+  if (!value) return rows.value.length
+  return rows.value.filter((row) => row.level === value).length
+}
+
+function setLevel(value: string): void {
+  level.value = level.value === value ? '' : value
+}
 
 /**
  * 规则的列表 key。
@@ -92,10 +119,10 @@ async function load(): Promise<void> {
   loading.value = true
   error.value = null
   try {
-    const query: { acked?: boolean; level?: string; limit: number } = { limit: 200 }
+    const query: { acked?: boolean; limit: number } = { limit: 200 }
     if (status.value === 'unacked') query.acked = false
-    if (level.value) query.level = level.value
     rows.value = await listAlerts(query)
+    if (ruleFilter.value && !ruleOptions.value.includes(ruleFilter.value)) ruleFilter.value = ''
     await alerts.refresh()
   } catch (err) {
     rows.value = []
@@ -131,6 +158,7 @@ async function onAck(row: AlertOut): Promise<void> {
     if (status.value === 'unacked') {
       rows.value = rows.value.filter((item) => item.id !== updated.id)
     }
+    if (ruleFilter.value && !ruleOptions.value.includes(ruleFilter.value)) ruleFilter.value = ''
     await alerts.refresh()
     notifySuccess('已确认该条告警')
   } catch (err) {
@@ -194,22 +222,25 @@ onMounted(() => {
         </div>
 
         <ElSelect
-          v-model="level"
-          class="alerts-view__level"
+          v-model="ruleFilter"
+          class="alerts-view__rule-select"
           size="small"
-          aria-label="按级别筛选"
-          @change="load"
+          clearable
+          placeholder="全部规则"
+          aria-label="按规则筛选"
         >
           <ElOption
-            v-for="item in LEVEL_OPTIONS"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
+            v-for="name in ruleOptions"
+            :key="name"
+            :label="name"
+            :value="name"
           />
         </ElSelect>
 
         <span class="alerts-view__count ip-dim">
-          共 {{ formatNumber(rows.length) }} 条 · 未确认 {{ formatNumber(unackedCount) }} 条
+          共 {{ formatNumber(rows.length) }} 条
+          <template v-if="hasClientFilter"> · 当前显示 {{ displayedRows.length }} 条</template>
+          · 未确认 {{ formatNumber(unackedCount) }} 条
         </span>
       </div>
 
@@ -226,6 +257,25 @@ onMounted(() => {
 
     <ErrorBanner :message="error" title="告警加载失败" @close="error = null" />
 
+    <section class="alerts-view__summary" aria-label="告警级别概览与筛选">
+      <button
+        v-for="item in SEVERITY_ITEMS"
+        :key="item.value || 'all'"
+        class="alerts-view__summary-item"
+        :class="[{ 'is-active': level === item.value }, `is-${item.tone}`]"
+        type="button"
+        :aria-pressed="level === item.value"
+        @click="setLevel(item.value)"
+      >
+        <span class="ip-dot" :class="`ip-dot--${item.tone}`" aria-hidden="true" />
+        <span>{{ item.label }}</span>
+        <strong class="num">{{ formatNumber(countForLevel(item.value)) }}</strong>
+      </button>
+      <span class="alerts-view__summary-note ip-dim">
+        {{ status === 'unacked' ? '未确认' : '全部' }}告警按级别汇总，点击级别即可筛选
+      </span>
+    </section>
+
     <!-- 规则说明：只读回显，解释"为什么会报警" -->
     <section v-if="showRules" class="alerts-view__rules ip-panel">
       <header class="alerts-view__rules-head">
@@ -236,6 +286,7 @@ onMounted(() => {
       </header>
       <p class="alerts-view__rules-note">
         规则定义在 <code>backend/app/data/alert_rules.yaml</code>，每次任务完成后评估一次。
+        调整阈值：编辑该文件保存后<b>重启后端服务</b>并刷新本页，新阈值从之后完成的任务开始生效。
         阈值属于生产参数，因此<b>只在这里查看、不在网页上修改</b> —— 放在文件里便于追溯、可版本对比。
         文案里的 <code>{value}</code> 会在实际报警时替换为实测值。
       </p>
@@ -258,9 +309,9 @@ onMounted(() => {
     </section>
 
     <section class="alerts-view__list ip-panel">
-      <ul v-if="rows.length" class="alerts-view__items">
+      <ul v-if="displayedRows.length" class="alerts-view__items">
         <li
-          v-for="row in rows"
+          v-for="row in displayedRows"
           :key="row.id"
           class="alerts-view__item"
           :class="{ 'is-acked': row.acked, [`is-${row.level}`]: true }"
@@ -305,16 +356,29 @@ onMounted(() => {
         </li>
       </ul>
 
+      <div
+        v-else-if="loading"
+        class="alerts-view__skeleton"
+        aria-label="正在加载告警"
+        aria-busy="true"
+      >
+        <div v-for="n in 3" :key="n" class="alerts-view__skeleton-row">
+          <span class="ip-skeleton ip-skeleton--title" />
+          <span class="ip-skeleton ip-skeleton--text alerts-view__skeleton-line" />
+        </div>
+      </div>
       <EmptyState
-        v-else-if="!loading"
+        v-else
+        compact
         description="没有符合条件的告警"
         :hint="
-          status === 'unacked'
-            ? '未确认的告警已处理完；也可以切到「全部」查看历史告警'
-            : '系统会在每次检测任务完成后按 alert_rules.yaml 评估规则，命中才会产生告警'
+          hasClientFilter
+            ? '当前按级别或规则做了筛选，可放宽筛选条件后再看看'
+            : status === 'unacked'
+              ? '未确认的告警已处理完；也可以切到「全部」查看历史告警'
+              : '系统会在每次检测任务完成后按 alert_rules.yaml 评估规则，命中才会产生告警'
         "
       />
-      <p v-else class="alerts-view__loading ip-dim">正在加载告警…</p>
     </section>
   </div>
 </template>
@@ -386,6 +450,81 @@ onMounted(() => {
 
   &__level {
     width: 118px;
+  }
+
+  &__rule-select {
+    width: 178px;
+  }
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  &__summary-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border: 1px solid var(--ip-line);
+    border-radius: 999px;
+    background: var(--ip-panel);
+    color: var(--ip-text-2);
+    font-size: var(--ip-fs-xs);
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      border-color var(--ip-dur-fast) var(--ip-ease),
+      background var(--ip-dur-fast) var(--ip-ease),
+      color var(--ip-dur-fast) var(--ip-ease);
+
+    strong {
+      font-weight: 650;
+      color: var(--ip-text);
+    }
+
+    &:hover {
+      border-color: var(--ip-primary-line);
+      background: var(--ip-panel-2);
+    }
+
+    &.is-active {
+      border-color: var(--ip-primary);
+      background: var(--ip-primary-weak);
+      color: var(--ip-primary-hover);
+
+      strong {
+        color: var(--ip-primary-hover);
+      }
+    }
+  }
+
+  &__summary-note {
+    font-size: var(--ip-fs-xs);
+  }
+
+  &__skeleton {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 20px;
+  }
+
+  &__skeleton-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--ip-line-soft);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__skeleton-line {
+    width: 58%;
   }
 
   &__rules {

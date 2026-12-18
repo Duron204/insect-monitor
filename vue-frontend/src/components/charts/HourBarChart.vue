@@ -60,7 +60,22 @@ function hourLabel(hour: number): string {
       </span>
     </header>
 
-    <div class="hour-bar__chart" :style="{ height: `${height}px` }">
+    <div
+      v-if="loading && hours.length === 0"
+      class="hour-bar__skeleton"
+      :style="{ height: `${height}px` }"
+      aria-label="正在加载 24 小时分布"
+      aria-busy="true"
+    >
+      <span
+        v-for="n in 12"
+        :key="n"
+        class="ip-skeleton hour-bar__skeleton-bar"
+        :style="{ height: `${28 + ((n * 37) % 58)}%` }"
+      />
+    </div>
+
+    <div v-else class="hour-bar__chart" :style="{ height: `${height}px` }">
       <div
         v-for="bar in bars"
         :key="bar.hour"
@@ -89,6 +104,18 @@ function hourLabel(hour: number): string {
 </template>
 
 <style scoped lang="scss">
+.hour-bar__skeleton {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 8px 4px 22px;
+}
+
+.hour-bar__skeleton-bar {
+  flex: 1 1 0;
+  border-radius: 6px 6px 2px 2px;
+}
+
 .hour-bar {
   display: flex;
   flex-direction: column;

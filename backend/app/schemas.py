@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Generic, TypeVar
+from typing import Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, model_serializer
 
@@ -251,6 +251,23 @@ class TaskDetailOut(TaskOut):
     #: 原始照片（未画框）。与 result_image_path（标注图）成对存在：
     #: 原图用于核对与重画，标注图只看结果。视频任务没有原图，为 None。
     original_image_path: str | None = None
+
+
+# ---------------------------------------------------------------- 任务反馈
+class TaskFeedbackIn(BaseModel):
+    kind: Literal["false_positive", "missed"]
+    class_name: str | None = Field(default=None, max_length=128)
+    note: str | None = Field(default=None, max_length=500)
+
+
+class TaskFeedbackOut(ORMModel):
+    id: int
+    task_id: int
+    user_id: int | None = None
+    kind: str
+    class_name: str | None = None
+    note: str | None = None
+    created_at: datetime | None = None
 
 
 # ---------------------------------------------------------------- 模型注册表

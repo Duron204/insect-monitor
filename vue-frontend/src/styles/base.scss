@@ -267,6 +267,11 @@ table td .num {
   box-shadow: 0 0 0 3px var(--ip-warn-weak);
 }
 
+.ip-dot--info {
+  background: var(--ip-info);
+  box-shadow: 0 0 0 3px var(--ip-info-weak);
+}
+
 .ip-dot--err {
   background: var(--ip-danger);
   box-shadow: 0 0 0 3px var(--ip-danger-weak);
@@ -358,6 +363,81 @@ table td .num {
 /* 可点击卡片的按压反馈：按钮"按下去"的物理感（悬停已有上浮，见 .ip-panel--action） */
 .ip-panel--action:active {
   transform: translateY(0) scale(0.995);
+}
+
+/* ------------------------------ 骨架屏 ------------------------------ */
+.ip-skeleton {
+  display: block;
+  border-radius: var(--ip-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--ip-line-soft) 0%,
+    var(--ip-panel-3) 40%,
+    var(--ip-line-soft) 80%
+  );
+  background-size: 200% 100%;
+  animation: ip-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.ip-skeleton--text {
+  height: 12px;
+}
+
+.ip-skeleton--title {
+  height: 18px;
+  width: 42%;
+}
+
+.ip-skeleton--card {
+  height: 100%;
+  min-height: 160px;
+  border-radius: var(--ip-radius);
+}
+
+@keyframes ip-skeleton-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -80% 0;
+  }
+}
+
+/* 可撤销提示里的“撤销”按钮 */
+.ip-undo-notice {
+  .el-notification__content {
+    margin-top: 6px;
+  }
+}
+
+.ip-undo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  &__text {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--ip-fs-sm);
+    color: var(--ip-text);
+  }
+
+  &__btn {
+    flex: 0 0 auto;
+    padding: 2px 10px;
+    border: 1px solid var(--ip-primary-line);
+    border-radius: 999px;
+    background: var(--ip-primary-weak);
+    color: var(--ip-primary);
+    font-size: var(--ip-fs-xs);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--ip-primary);
+      color: var(--ip-text-inv);
+    }
+  }
 }
 /* ------------------------------ 动效降级 ------------------------------ */
 @media (prefers-reduced-motion: reduce) {

@@ -92,10 +92,12 @@ onBeforeUnmount(() => {
   <div class="devices">
     <header class="devices__bar ip-panel">
       <div class="devices__identity">
-        <div>
-          <h2 class="ip-section-title">我的设备</h2>
-          <p class="ip-page-sub">{{ subtitle }}</p>
-        </div>
+        <span
+          class="ip-dot"
+          :class="store.onlineCount > 0 ? 'ip-dot--ok' : 'ip-dot--off'"
+          aria-hidden="true"
+        />
+        <p class="devices__summary">{{ subtitle }}</p>
       </div>
       <div class="devices__actions">
         <ElButton size="small" :loading="store.loading" @click="store.loadDevices(true)">
@@ -149,8 +151,8 @@ onBeforeUnmount(() => {
       </ul>
     </section>
 
-    <section v-else class="devices__loading ip-panel">
-      <p class="ip-dim">正在加载设备列表…</p>
+    <section v-else class="devices__grid" aria-label="正在加载设备列表" aria-busy="true">
+      <div v-for="n in 3" :key="n" class="ip-skeleton devices__skeleton-card" />
     </section>
 
     <PairingDialog v-model="pairing" @bound="onBound" />
@@ -188,6 +190,18 @@ onBeforeUnmount(() => {
     align-items: center;
     gap: 8px;
     min-width: 0;
+  }
+
+  &__summary {
+    margin: 0;
+    font-size: var(--ip-fs-sm);
+    font-weight: 600;
+    color: var(--ip-text-2);
+  }
+
+  &__skeleton-card {
+    height: 176px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__actions {

@@ -113,6 +113,84 @@ def test_delete_task_removes_record(client: TestClient) -> None:
         db.close()
 
 
+def test_task_feedback_record_list_and_scope(client: TestClient) -> None:
+    """识别反馈：记录、列表、校验与归属隔离，删除任务时级联清理。"""
+    from app.models import Task, TaskFeedback, TaskMode, TaskStatus, utcnow
+
+    token = _register_and_login(client)
+    headers = {"Authorization": f"Bearer {token}"}
+    db = client.app.state.session_factory()
+    try:
+        uid = db.query(User).filter_by(username="alice").one().id
+        task = Task(
+            user_id=uid,
+            mode=TaskMode.IMAGE,
+            status=TaskStatus.DONE,
+            started_at=utcnow(),
+            total_objects=0,
+            unique_objects=0,
+        )
+        db.add(task)
+        db.commit()
+        task_id = task.id
+    finally:
+        db.close()
+
+    # 非法类型由 schema 拒绝
+    r = client.post(
+        f"/api/tasks/{task_id}/feedback",
+        json={"kind": "other"},
+        headers=headers,
+    )
+    assert r.status_code == 422
+
+    # 误检至少需要类别或备注
+    r = client.post(
+        f"/api/tasks/{task_id}/feedback",
+        json={"kind": "false_positive"},
+        headers=headers,
+    )
+    assert r.status_code == 422
+
+    r = client.post(
+        f"/api/tasks/{task_id}/feedback",
+        json={"kind": "missed", "note": "右下角叶片有漏检"},
+        headers=headers,
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["kind"] == "missed"
+    assert r.json()["note"] == "右下角叶片有漏检"
+
+    r = client.get(f"/api/tasks/{task_id}/feedback", headers=headers)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert len(body) == 1
+    assert body[0]["kind"] == "missed"
+
+    # 其他账号既看不到任务，也看不到其反馈
+    other = _register_and_login(client, username="bob")
+    r = client.get(
+        f"/api/tasks/{task_id}/feedback",
+        headers={"Authorization": f"Bearer {other}"},
+    )
+    assert r.status_code == 404
+    r = client.post(
+        f"/api/tasks/{task_id}/feedback",
+        json={"kind": "missed", "note": "越权"},
+        headers={"Authorization": f"Bearer {other}"},
+    )
+    assert r.status_code == 404
+
+    # 删除任务级联删除反馈
+    r = client.delete(f"/api/tasks/{task_id}", headers=headers)
+    assert r.status_code == 204, r.text
+    db = client.app.state.session_factory()
+    try:
+        assert db.query(TaskFeedback).filter_by(task_id=task_id).count() == 0
+    finally:
+        db.close()
+
+
 def test_edge_login_disabled_on_center(client: TestClient) -> None:
     r = client.post("/api/auth/edge")
     assert r.status_code == 404

@@ -211,7 +211,17 @@ onBeforeUnmount(() => {
       </span>
     </header>
 
-    <div class="live__stage">
+    <div v-if="!online" class="live__offline" role="status">
+      <span class="ip-dot ip-dot--off" aria-hidden="true" />
+      <div>
+        <p class="live__offline-title">设备离线，暂时无法查看实时画面</p>
+        <p class="live__offline-hint">
+          60 秒内没有收到这台盒子的消息。最近一次上报结果仍在下方可查看，设备重新上线后会自动恢复。
+        </p>
+      </div>
+    </div>
+
+    <div v-else class="live__stage">
       <img
         v-if="src"
         class="live__img"
@@ -225,22 +235,16 @@ onBeforeUnmount(() => {
         蒙版：没开看、离线、出错、还没有第一帧时都要盖住。
         "还没有第一帧"这一条不能省 —— 否则一帧冻住的旧画面会被当成直播。
       -->
-      <div v-if="!started || !online || streamError || waiting" class="live__veil">
+      <div v-if="!started || streamError || waiting" class="live__veil">
         <p class="live__veil-title">
-          <template v-if="!started && online">摄像头未开启</template>
+          <template v-if="!started">摄像头未开启</template>
           <template v-else-if="streamError">画面中断</template>
-          <template v-else-if="!online">设备离线</template>
           <template v-else>正在连接画面…</template>
         </p>
-        <p v-if="!started && online" class="live__veil-hint">
-          不影响盒子端的抓拍与上报
-        </p>
-        <p v-else-if="!online && !streamError" class="live__veil-hint">
-          60 秒内没有收到这台盒子的消息
-        </p>
+        <p v-if="!started" class="live__veil-hint">不影响盒子端的抓拍与上报</p>
         <p v-else-if="coverText" class="live__veil-hint">{{ coverText }}</p>
         <ElButton
-          v-if="!started && online"
+          v-if="!started"
           size="small"
           type="primary"
           @click="started = true"
@@ -248,7 +252,7 @@ onBeforeUnmount(() => {
           查看摄像头
         </ElButton>
         <ElButton
-          v-if="started && online && waitedTooLong"
+          v-if="started && waitedTooLong"
           size="small"
           text
           type="primary"
@@ -260,7 +264,10 @@ onBeforeUnmount(() => {
     </div>
 
     <p class="live__foot ip-dim">
-      <template v-if="started && online && streaming">
+      <template v-if="!online">
+        设备离线，实时画面暂时不可用；盒子重新上线后会自动恢复，历史结果见下方。
+      </template>
+      <template v-else-if="started && online && streaming">
         现场画面按 <span class="num">{{ device.stream_fps.toFixed(1) }}</span> 帧/秒持续推送到中心，
         网页只是转播它。若盒子在<strong>本机「系统设置」</strong>开启了实时识别，这一路会带检测框，
         帧率也会被限制在 <span class="num">2</span> 帧/秒；未开启时是原始画面。
@@ -293,6 +300,30 @@ onBeforeUnmount(() => {
     gap: 6px;
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-2);
+  }
+
+  &__offline {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px dashed var(--ip-line-strong);
+    border-radius: var(--ip-radius);
+    background: var(--ip-panel-2);
+  }
+
+  &__offline-title {
+    margin: 0;
+    font-size: var(--ip-fs-sm);
+    font-weight: 600;
+    color: var(--ip-text);
+  }
+
+  &__offline-hint {
+    margin: 4px 0 0;
+    font-size: var(--ip-fs-xs);
+    line-height: 1.6;
+    color: var(--ip-text-3);
   }
 
   &__stage {

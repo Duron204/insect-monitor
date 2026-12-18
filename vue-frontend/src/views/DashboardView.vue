@@ -54,8 +54,16 @@ const hasData = computed(() => {
 const RECENT_LIMIT = 6
 const recent = ref<Array<TaskOut & { topClass: string | null }>>([])
 const recentLoading = ref(false)
+const recentError = ref<string | null>(null)
 /** 已确认取不到图的卡片；只影响占位显示，不动数据。 */
 const failedShots = ref(new Set<number>())
+let recentRequest = 0
+
+function recentSince(value: StatsRange): string | undefined {
+  if (value === 'all') return undefined
+  const hours = value === '24h' ? 24 : value === '7d' ? 24 * 7 : 24 * 30
+  return new Date(Date.now() - hours * 3600 * 1000).toISOString()
+}
 
 function markShotFailed(id: number): void {
   // 换成新 Set 才能触发依赖追踪（原地 add 不会让模板重算）
@@ -65,22 +73,29 @@ function markShotFailed(id: number): void {
 }
 
 async function loadRecent(): Promise<void> {
+  const request = ++recentRequest
+  const since = recentSince(range.value)
   recentLoading.value = true
+  recentError.value = null
   failedShots.value = new Set<number>()
   try {
-    const page = await listTasks({ page: 1, page_size: RECENT_LIMIT * 2 })
+    const page = await listTasks({ page: 1, page_size: RECENT_LIMIT * 2, since })
+    if (request !== recentRequest) return
     const withImage = page.items.filter((item) => item.result_image_path).slice(0, RECENT_LIMIT)
     const counts = await Promise.all(withImage.map((item) => getTaskCounts(item.id).catch(() => null)))
+    if (request !== recentRequest) return
     recent.value = withImage.map((item, index) => {
       const detail = counts[index]
       const entries = detail ? Object.entries(detail.counts).sort((a, b) => b[1] - a[1]) : []
       const first = entries[0]
       return { ...item, topClass: first ? `${first[0]} ×${first[1]}` : null }
     })
-  } catch {
+  } catch (err) {
+    if (request !== recentRequest) return
+    recentError.value = notifyApiError(err)
     recent.value = []
   } finally {
-    recentLoading.value = false
+    if (request === recentRequest) recentLoading.value = false
   }
 }
 
@@ -104,7 +119,11 @@ async function load(): Promise<void> {
 async function switchRange(next: StatsRange): Promise<void> {
   if (range.value === next) return
   range.value = next
-  await load()
+  await Promise.all([load(), loadRecent()])
+}
+
+async function refreshAll(): Promise<void> {
+  await Promise.all([load(), loadRecent()])
 }
 
 async function goDetect(): Promise<void> {
@@ -135,7 +154,12 @@ onMounted(() => {
         </button>
       </div>
       <div class="dashboard__bar-right">
-        <ElButton size="small" :loading="loading" aria-label="刷新统计数据" @click="load">
+        <ElButton
+          size="small"
+          :loading="loading || recentLoading"
+          aria-label="刷新统计数据与最近检出"
+          @click="refreshAll"
+        >
           刷新
         </ElButton>
       </div>
@@ -148,29 +172,33 @@ onMounted(() => {
       <StatCard
         label="任务数"
         :value="summary?.total_tasks ?? 0"
+        hint="当前时段内的检测任务"
         :loading="loading && !summary"
       />
       <StatCard
         label="去重虫数"
         :value="summary?.unique_objects ?? 0"
+        hint="按轨迹去重后的独立目标"
         emphasis
         :loading="loading && !summary"
       />
       <StatCard
         label="框总数"
         :value="summary?.total_objects ?? 0"
+        hint="所有检测框合计"
         :loading="loading && !summary"
       />
       <StatCard
         label="虫种数"
         :value="speciesCount"
         :loading="loading && !summary"
-        :hint="topClass ? topClass.zh_name : ''"
+        :hint="topClass ? `最多：${topClass.zh_name}` : ''"
       />
       <StatCard
         label="平均每任务虫数"
         :value="Number(avgPerTask.toFixed(1))"
         :digits="1"
+        hint="去重虫数 ÷ 任务数"
         :loading="loading && !summary"
       />
     </section>
@@ -214,7 +242,16 @@ onMounted(() => {
           <ElButton text size="small" type="primary" @click="goHistory">查看全部历史</ElButton>
         </header>
 
-        <ul v-if="recent.length" class="dashboard__gallery">
+        <div v-if="recentError && !recent.length" class="dashboard__recent-error" role="alert">
+          <span>{{ recentError }}</span>
+          <ElButton size="small" text type="primary" @click="loadRecent">重试</ElButton>
+        </div>
+        <ul v-else-if="recentLoading && !recent.length" class="dashboard__gallery" aria-hidden="true">
+          <li v-for="n in RECENT_LIMIT" :key="n">
+            <div class="ip-skeleton dashboard__shot-skeleton" />
+          </li>
+        </ul>
+        <ul v-else-if="recent.length" class="dashboard__gallery">
           <li v-for="item in recent" :key="item.id">
             <button
               class="dashboard__shot ip-panel--action"
@@ -256,8 +293,9 @@ onMounted(() => {
             </button>
           </li>
         </ul>
-        <p v-else class="dashboard__recent-empty ip-dim">
-          {{ recentLoading ? '正在加载最近检出…' : '还没有带标注图的检测结果' }}
+        <p v-else class="dashboard__recent-empty ip-dim">还没有带标注图的检测结果</p>
+        <p v-if="failedShots.size > 0" class="dashboard__recent-note">
+          部分标注图可能已被清理，任务数据仍可在历史记录中查看
         </p>
       </section>
 
@@ -498,6 +536,31 @@ onMounted(() => {
     text-align: center;
     font-size: var(--ip-fs-sm);
   }
+
+  &-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid color-mix(in srgb, var(--ip-danger) 40%, transparent);
+    border-radius: var(--ip-radius-sm);
+    background: var(--ip-danger-weak);
+    color: var(--ip-text);
+    font-size: var(--ip-fs-sm);
+  }
+
+  &-note {
+    margin-top: 10px;
+    font-size: var(--ip-fs-xs);
+    color: var(--ip-text-3);
+  }
+}
+
+.dashboard__shot-skeleton {
+  width: 100%;
+  height: 196px;
+  border-radius: 14px;
 }
 
 .dashboard__gallery {

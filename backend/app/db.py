@@ -149,7 +149,7 @@ def add_missing_columns() -> list[str]:
 
 #: 当前代码期望的 schema 版本，存在 SQLite 的 `PRAGMA user_version` 里。
 #: 0 = 老库（只有 create_all/add_missing_columns 管过），由下面的迁移补到 1。
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 #: 每一版需要执行的 DDL，**必须全部幂等**（IF NOT EXISTS / IF EXISTS）：
 #: 迁移失败时只记日志不记账，下次启动会原样重跑；所以重跑必须无害。
@@ -187,6 +187,20 @@ _SCHEMA_MIGRATIONS[5] = (
 _SCHEMA_MIGRATIONS[6] = (
     # 操作审计日志功能已整体移除：老库里的表一并清掉
     "DROP TABLE IF EXISTS audit_log",
+)
+
+_SCHEMA_MIGRATIONS[7] = (
+    # 任务识别反馈（误检/漏检）。新库由 create_all 建表，老库在这里补齐。
+    "CREATE TABLE IF NOT EXISTS task_feedback ("
+    "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+    "task_id INTEGER NOT NULL REFERENCES tasks (id) ON DELETE CASCADE, "
+    "user_id INTEGER REFERENCES users (id) ON DELETE SET NULL, "
+    "kind VARCHAR(16) NOT NULL, "
+    "class_name VARCHAR(128), "
+    "note TEXT, "
+    "created_at DATETIME NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS ix_task_feedback_task "
+    "ON task_feedback (task_id, created_at)",
 )
 
 

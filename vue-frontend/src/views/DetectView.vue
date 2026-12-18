@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ElAlert, ElButton, ElOption, ElProgress, ElSelect, ElTag, ElTooltip } from 'element-plus'
+import {
+  ElAlert,
+  ElButton,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
+  ElOption,
+  ElProgress,
+  ElSelect,
+  ElTag,
+  ElTooltip
+} from 'element-plus'
 import { useRouter } from 'vue-router'
 import DetectionCanvas from '@/components/detection/DetectionCanvas.vue'
 import DetectionTable from '@/components/detection/DetectionTable.vue'
@@ -17,11 +28,12 @@ import { useDetectionSocket } from '@/composables/useDetectionSocket'
 import { useClassCount } from '@/composables/useClassCount'
 import { IS_EDGE } from '@/role'
 import { listSpecies } from '@/api/species'
+import { createTaskFeedback, downloadReport, type ReportFormat } from '@/api/tasks'
 import { useModelsStore } from '@/stores/models'
 import { useSessionStore, type DetectMode } from '@/stores/session'
 import { useUiStore } from '@/stores/ui'
 import { formatTaskNo } from '@/utils'
-import { notifyInfo, notifyWarning } from '@/utils/notify'
+import { notifyApiError, notifyInfo, notifySuccess, notifyWarning } from '@/utils/notify'
 import type { BatchItemOut, DetectionRow, SpeciesOut } from '@/types'
 
 const session = useSessionStore()
@@ -106,6 +118,109 @@ async function handleVideo(file: File): Promise<void> {
   stopCamera()
   session.switchMode('video')
   await session.runVideo(file)
+}
+
+/* ------------------------------ 拖拽 / 粘贴 ------------------------------ */
+
+const dragActive = ref(false)
+let dragDepth = 0
+
+function eventHasFiles(event: DragEvent): boolean {
+  const types = event.dataTransfer?.types
+  return Boolean(types && Array.from(types).includes('Files'))
+}
+
+function onDragEnter(event: DragEvent): void {
+  if (!eventHasFiles(event)) return
+  event.preventDefault()
+  dragDepth += 1
+  dragActive.value = true
+}
+
+function onDragOver(event: DragEvent): void {
+  if (!eventHasFiles(event)) return
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy'
+}
+
+function onDragLeave(event: DragEvent): void {
+  if (!eventHasFiles(event)) return
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) dragActive.value = false
+}
+
+function dispatchImageFiles(files: File[]): void {
+  if (files.length === 0) return
+  if (session.isRunning) {
+    notifyWarning('当前检测仍在进行，请等待完成后再输入新文件')
+    return
+  }
+  if (files.length === 1) {
+    const only = files[0]
+    if (only) void handleImage(only)
+    return
+  }
+  void handleFolder(files)
+}
+
+function onDrop(event: DragEvent): void {
+  event.preventDefault()
+  dragDepth = 0
+  dragActive.value = false
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (files.length === 0) return
+  const video = files.find(
+    (file) => file.type.startsWith('video/') || /\.(mp4|mov|avi|mkv|webm)$/i.test(file.name)
+  )
+  if (video) {
+    if (IS_EDGE) {
+      notifyWarning('树莓派模式不支持视频检测')
+      return
+    }
+    if (session.isRunning) {
+      notifyWarning('当前检测仍在进行，请等待完成后再输入新文件')
+      return
+    }
+    void handleVideo(video)
+    return
+  }
+  const images = files.filter(isImageFile)
+  if (images.length === 0) {
+    notifyWarning('请拖入图像（JPG / PNG / WebP）或视频文件')
+    return
+  }
+  dispatchImageFiles(images)
+}
+
+function isEditableTarget(target: EventTarget | null): boolean {
+  const element = target as HTMLElement | null
+  if (!element) return false
+  const tag = element.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable
+}
+
+function pastedImageFile(file: File, index: number): File {
+  const type = file.type || 'image/png'
+  const ext = type.includes('jpeg') ? 'jpg' : type.includes('webp') ? 'webp' : 'png'
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:T.Z]/g, '')
+    .slice(0, 14)
+  return new File([file], `粘贴-${stamp}${index > 0 ? `-${index + 1}` : ''}.${ext}`, { type })
+}
+
+function onPaste(event: ClipboardEvent): void {
+  if (isEditableTarget(event.target)) return
+  const items = Array.from(event.clipboardData?.items ?? [])
+  const files: File[] = []
+  for (const item of items) {
+    if (item.kind !== 'file' || !item.type.startsWith('image/')) continue
+    const file = item.getAsFile()
+    if (file) files.push(pastedImageFile(file, files.length))
+  }
+  if (files.length === 0) return
+  event.preventDefault()
+  dispatchImageFiles(files)
 }
 
 function onModeChange(mode: DetectMode): void {
@@ -420,6 +535,49 @@ const selectedSpecies = computed(() => {
   return speciesList.value.find((item) => item.class_id === row.classId) ?? null
 })
 
+/** 结果操作区的防治建议：优先选中目标，否则取当前画面首个检出类别 */
+const adviceSpecies = computed(() => {
+  if (selectedSpecies.value) return selectedSpecies.value
+  const row = session.activeFrameRows[0]
+  if (!row) return null
+  return speciesList.value.find((item) => item.class_id === row.classId) ?? null
+})
+
+const sampleSpecies = computed(
+  () => speciesList.value.find((item) => Boolean(item.image_path)) ?? null
+)
+const hasSampleImage = computed(() => sampleSpecies.value !== null && !IS_EDGE)
+const sampleLoading = ref(false)
+
+async function runSampleImage(): Promise<void> {
+  if (sampleLoading.value) return
+  const species = sampleSpecies.value
+  if (!species?.image_path) return
+  if (session.isRunning) {
+    notifyWarning('当前检测仍在进行，请等待完成后再试')
+    return
+  }
+  sampleLoading.value = true
+  try {
+    const response = await fetch(species.image_path)
+    if (!response.ok) throw new Error('示例图加载失败')
+    const blob = await response.blob()
+    const type = blob.type || 'image/jpeg'
+    const ext = type.includes('png') ? 'png' : 'jpg'
+    const file = new File([blob], `示例-${species.zh_name}.${ext}`, { type })
+    await handleImage(file)
+  } catch (err) {
+    notifyWarning(err instanceof Error ? err.message : '示例图加载失败，请手动选择图像')
+  } finally {
+    sampleLoading.value = false
+  }
+}
+
+function onEmptyAction(): void {
+  if (session.mode === 'batch') openFolderPicker()
+  else openImagePicker()
+}
+
 async function loadSpeciesAdvice(): Promise<void> {
   try {
     speciesList.value = await listSpecies()
@@ -506,6 +664,57 @@ async function goHistory(): Promise<void> {
   await router.push({ name: 'history', query: { task: String(session.currentTaskId ?? '') } })
 }
 
+/* ------------------------------ 结果操作 ------------------------------ */
+
+const REPORT_FORMAT_LABELS: Record<ReportFormat, string> = {
+  xlsx: 'Excel',
+  docx: 'Word',
+  html: '网页',
+  pdf: 'PDF'
+}
+
+const exportingReport = ref<ReportFormat | null>(null)
+
+async function onExportReport(format: ReportFormat): Promise<void> {
+  const taskId = session.currentTaskId
+  if (taskId === null || exportingReport.value !== null) return
+  exportingReport.value = format
+  try {
+    const filename = await downloadReport(taskId, format)
+    notifySuccess(`已导出 ${filename}`)
+  } catch (err) {
+    notifyApiError(err, false)
+  } finally {
+    exportingReport.value = null
+  }
+}
+
+function onExportCommand(command: string | number | object): void {
+  if (typeof command !== 'string') return
+  if (command in REPORT_FORMAT_LABELS) void onExportReport(command as ReportFormat)
+}
+
+const feedbackBusy = ref(false)
+
+async function markSelectedFalsePositive(): Promise<void> {
+  const taskId = session.currentTaskId
+  const row = selectedRow.value
+  if (taskId === null || !row || feedbackBusy.value) return
+  feedbackBusy.value = true
+  try {
+    await createTaskFeedback(taskId, {
+      kind: 'false_positive',
+      class_name: row.zhName,
+      note: `框置信度 ${row.score.toFixed(3)}（${row.frameLabel}）`
+    })
+    notifySuccess('已记录误检反馈，感谢校正')
+  } catch (err) {
+    notifyApiError(err, false)
+  } finally {
+    feedbackBusy.value = false
+  }
+}
+
 /* ------------------------------ 生命周期 ------------------------------ */
 
 /**
@@ -521,6 +730,7 @@ onMounted(() => {
   void ensureCount()
   void loadSpeciesAdvice()
   document.addEventListener('visibilitychange', onVisibilityChange)
+  document.addEventListener('paste', onPaste)
   // 树莓派永远不进摄像头/视频：模式栏已经不给入口，这里再兜一次（比如旧链接带 mode）
   if (IS_EDGE || session.mode === 'camera') session.switchMode('image')
 })
@@ -533,6 +743,7 @@ onBeforeUnmount(() => {
     paramTimer = null
   }
   document.removeEventListener('visibilitychange', onVisibilityChange)
+  document.removeEventListener('paste', onPaste)
   ui.setLiveSocketState('idle')
   session.dispose()
 })
@@ -555,7 +766,13 @@ watch(
 </script>
 
 <template>
-  <div class="detect">
+  <div
+    class="detect"
+    @dragenter="onDragEnter"
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
     <input
       ref="imageInput"
       class="detect__input"
@@ -681,11 +898,23 @@ watch(
         :frame-label="session.activeFrameLabel"
         :loading="session.isRunning"
         :empty-title="session.mode === 'batch' ? '尚未选择图像文件夹' : '尚未选择检测图片'"
-        :empty-hint="session.mode === 'batch' ? '选择文件夹后一次性上传，批量识别害虫与病害' : '选择一张田间图像，开始识别害虫与病害'"
-        empty-action-text="选择图像"
+        :empty-hint="
+          session.mode === 'batch'
+            ? '选择文件夹或拖入多张图像，批量识别害虫与病害'
+            : '选择、拖入或 Ctrl+V 粘贴一张田间图像开始识别'
+        "
+        :empty-action-text="session.mode === 'batch' ? '选择文件夹' : '选择图像'"
+        :empty-secondary-text="
+          session.mode === 'image' && hasSampleImage
+            ? sampleLoading
+              ? '正在加载示例图…'
+              : '用示例图体验'
+            : ''
+        "
         @select="onCanvasSelect"
         @hover="onCanvasHover"
-        @empty-action="openImagePicker"
+        @empty-action="onEmptyAction"
+        @empty-secondary="runSampleImage"
       />
 
       <DetectionCanvas
@@ -860,10 +1089,72 @@ watch(
         :mode="session.mode"
       />
 
+      <section
+        v-if="session.currentTaskId !== null"
+        class="detect__result-actions ip-panel"
+        aria-label="本次结果操作"
+      >
+        <header class="detect__picked-head">
+          <h2 class="ip-section-title">本次结果</h2>
+          <span class="detect__result-task num">{{ formatTaskNo(session.currentTaskId) }}</span>
+        </header>
+        <div class="detect__result-btns">
+          <ElButton
+            type="primary"
+            size="small"
+            :disabled="!adviceSpecies"
+            aria-label="查看本次检出的防治建议"
+            @click="adviceOpen = true"
+          >
+            防治建议
+          </ElButton>
+          <ElDropdown
+            trigger="click"
+            :disabled="exportingReport !== null || session.isRunning"
+            @command="onExportCommand"
+          >
+            <ElButton size="small" :loading="exportingReport !== null" :disabled="session.isRunning">
+              {{
+                exportingReport
+                  ? `导出 ${REPORT_FORMAT_LABELS[exportingReport]}…`
+                  : '导出报告'
+              }}
+            </ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem
+                  v-for="format in (Object.keys(REPORT_FORMAT_LABELS) as ReportFormat[])"
+                  :key="format"
+                  :command="format"
+                >
+                  {{ REPORT_FORMAT_LABELS[format] }}（.{{ format }}）
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
+          <ElButton size="small" aria-label="在历史记录中查看本次任务详情" @click="goHistory">
+            查看详情
+          </ElButton>
+        </div>
+        <p v-if="!adviceSpecies" class="detect__result-hint">
+          暂无匹配的知识库条目，可稍后在历史详情查看报告与明细。
+        </p>
+      </section>
+
       <section v-if="selectedRow" class="detect__picked ip-panel" aria-label="选中目标详情">
         <header class="detect__picked-head">
           <h2 class="ip-section-title">选中目标</h2>
           <div class="detect__picked-actions">
+            <ElButton
+              v-if="session.currentTaskId !== null"
+              text
+              size="small"
+              :loading="feedbackBusy"
+              aria-label="将选中目标标记为误检"
+              @click="markSelectedFalsePositive"
+            >
+              标记误检
+            </ElButton>
             <ElButton text size="small" aria-label="查看防治建议" @click="adviceOpen = true">
               防治建议
             </ElButton>
@@ -926,6 +1217,30 @@ watch(
       </ElButton>
     </ElTooltip>
 
+    <div v-if="dragActive" class="detect__drop" aria-hidden="true">
+      <div class="detect__drop-card">
+        <svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true">
+          <path
+            d="M24 8v20m0 0-8-8m8 8 8-8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M8 32v4a4 4 0 0 0 4 4h24a4 4 0 0 0 4-4v-4"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+          />
+        </svg>
+        <p class="detect__drop-title">松开即可开始检测</p>
+        <p class="detect__drop-hint">支持单张图片、多张图片（批量）或视频文件</p>
+      </div>
+    </div>
+
     <ErrorBanner
       class="detect__banner"
       :message="detectError.message"
@@ -933,7 +1248,7 @@ watch(
       @close="clearDetectError"
     />
   </div>
-  <SpeciesAdviceDrawer v-model="adviceOpen" :species="selectedSpecies" />
+  <SpeciesAdviceDrawer v-model="adviceOpen" :species="adviceSpecies" />
 
 </template>
 
@@ -943,6 +1258,7 @@ watch(
   grid-template-columns: 236px minmax(0, 1fr) 282px;
   gap: var(--ip-gap);
   padding: 16px 20px 20px;
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
@@ -1066,7 +1382,77 @@ watch(
 
   &__picked-actions {
     display: flex;
-    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 2px 4px;
+  }
+
+  &__result-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  &__result-task {
+    font-size: var(--ip-fs-xs);
+    color: var(--ip-text-3);
+  }
+
+  &__result-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  &__result-hint {
+    font-size: var(--ip-fs-xs);
+    color: var(--ip-text-3);
+    line-height: 1.5;
+  }
+
+  &__drop {
+    position: absolute;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(244, 248, 245, 0.86);
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+
+  &__drop-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    width: min(360px, 100%);
+    padding: 28px 24px;
+    border: 2px dashed var(--ip-primary);
+    border-radius: var(--ip-radius-xl);
+    background: var(--ip-panel);
+    color: var(--ip-primary);
+    text-align: center;
+    box-shadow: var(--ip-shadow-md);
+  }
+
+  &__drop-title {
+    margin-top: 4px;
+    font-size: var(--ip-fs-md);
+    font-weight: 650;
+    color: var(--ip-text);
+  }
+
+  &__drop-hint {
+    font-size: var(--ip-fs-sm);
+    color: var(--ip-text-3);
   }
 
   &__batchbar {

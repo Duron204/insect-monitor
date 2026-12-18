@@ -5,7 +5,11 @@ import {
   ElDescriptions,
   ElDescriptionsItem,
   ElDrawer,
+  ElDropdown,
+  ElDropdownItem,
+  ElDropdownMenu,
   ElImage,
+  ElMessageBox,
   ElOption,
   ElPagination,
   ElSelect,
@@ -14,7 +18,17 @@ import {
   ElTag
 } from 'element-plus'
 import EmptyState from '@/components/common/EmptyState.vue'
-import { listTaskDetections, getTask, getTaskCounts } from '@/api/tasks'
+import SpeciesAdviceDrawer from '@/components/species/SpeciesAdviceDrawer.vue'
+import { listSpecies } from '@/api/species'
+import {
+  createTaskFeedback,
+  downloadReport,
+  getTask,
+  getTaskCounts,
+  listTaskDetections,
+  listTaskFeedback,
+  type ReportFormat
+} from '@/api/tasks'
 import {
   formatDateTime,
   formatDurationMs,
@@ -24,8 +38,16 @@ import {
   taskModeLabel,
   taskStatusLabel
 } from '@/utils'
-import { notifyApiError } from '@/utils/notify'
-import type { Detection, TaskCountsOut, TaskDetailOut, TaskOut } from '@/types'
+import { notifyApiError, notifySuccess, notifyWarning } from '@/utils/notify'
+import type {
+  Detection,
+  SpeciesOut,
+  TaskCountsOut,
+  TaskDetailOut,
+  TaskFeedbackKind,
+  TaskFeedbackOut,
+  TaskOut
+} from '@/types'
 
 const props = defineProps<{
   modelValue: boolean
@@ -51,6 +73,19 @@ const detectionPage = ref(1)
 const detectionPageSize = ref(20)
 const detectionLoading = ref(false)
 const classFilter = ref('')
+const feedbacks = ref<TaskFeedbackOut[]>([])
+const feedbackBusy = ref(false)
+const adviceOpen = ref(false)
+const speciesList = ref<SpeciesOut[]>([])
+let speciesRequested = false
+
+const REPORT_FORMAT_LABELS: Record<ReportFormat, string> = {
+  xlsx: 'Excel',
+  docx: 'Word',
+  html: '网页',
+  pdf: 'PDF'
+}
+const exporting = ref<ReportFormat | null>(null)
 
 // 抽屉里快速切换任务时，前一个任务的慢响应可能后到并覆盖新任务。
 // 每次请求领一个序号，回来时序号不是最新的就整包丢弃。
@@ -83,18 +118,97 @@ const resultVideoUrl = computed(() => {
 
 const classOptions = computed(() => countEntries.value.map((entry) => entry[0]))
 
+const adviceSpecies = computed(() => {
+  const first = countEntries.value[0]?.[0]
+  if (!first) return null
+  return speciesList.value.find((item) => item.zh_name === first) ?? null
+})
+
+async function ensureSpecies(): Promise<void> {
+  if (speciesRequested) return
+  speciesRequested = true
+  try {
+    speciesList.value = await listSpecies()
+  } catch {
+    speciesRequested = false
+  }
+}
+
+async function onExportReport(format: ReportFormat): Promise<void> {
+  const id = props.taskId
+  if (id === null || exporting.value !== null) return
+  exporting.value = format
+  try {
+    const filename = await downloadReport(id, format)
+    notifySuccess(`已导出 ${filename}`)
+  } catch (err) {
+    notifyApiError(err, false)
+  } finally {
+    exporting.value = null
+  }
+}
+
+function onExportCommand(command: string | number | object): void {
+  if (typeof command !== 'string') return
+  if (command in REPORT_FORMAT_LABELS) void onExportReport(command as ReportFormat)
+}
+
+async function submitFeedback(kind: TaskFeedbackKind): Promise<void> {
+  const id = props.taskId
+  if (id === null || feedbackBusy.value) return
+  const label = kind === 'false_positive' ? '误检' : '漏检'
+  let note = ''
+  try {
+    const result = await ElMessageBox.prompt(
+      '可填写补充说明（选填），便于后续复核与模型改进。',
+      `标记为${label}`,
+      {
+        confirmButtonText: '提交反馈',
+        cancelButtonText: '取消',
+        inputPlaceholder: kind === 'false_positive' ? '例如：把叶片斑点识别成了虫' : '例如：右下角叶片有虫未识别',
+        inputType: 'textarea',
+        customClass: 'ip-confirm'
+      }
+    )
+    note = (result.value ?? '').trim()
+  } catch {
+    return
+  }
+  const classFromFilter = kind === 'false_positive' ? classFilter.value || classOptions.value[0] || null : null
+  if (kind === 'false_positive' && !classFromFilter && !note) {
+    notifyWarning('请填写说明，例如误检的类别或位置')
+    return
+  }
+  feedbackBusy.value = true
+  try {
+    const created = await createTaskFeedback(id, {
+      kind,
+      class_name: classFromFilter,
+      note: note || null
+    })
+    if (props.taskId === id) feedbacks.value = [created, ...feedbacks.value]
+    notifySuccess(`已记录${label}反馈`)
+  } catch (err) {
+    notifyApiError(err, false)
+  } finally {
+    feedbackBusy.value = false
+  }
+}
+
 async function loadDetail(id: number): Promise<void> {
   const request = ++detailRequest
   loading.value = true
   error.value = null
   try {
-    const [task, taskCounts] = await Promise.all([
+    const [task, taskCounts, feedbackList] = await Promise.all([
       getTask(id),
       getTaskCounts(id).catch(() => null),
+      listTaskFeedback(id).catch(() => [] as TaskFeedbackOut[]),
     ])
     if (request !== detailRequest) return
     detail.value = task
     counts.value = taskCounts
+    feedbacks.value = feedbackList
     // 换任务时回到标注图：否则上一张看过原图，下一张会停在“原图”但没有原图可看。
     mediaView.value = 'annotated'
   } catch (err) {
@@ -138,6 +252,9 @@ function resetState(): void {
   detectionTotal.value = 0
   detectionPage.value = 1
   classFilter.value = ''
+  feedbacks.value = []
+  exporting.value = null
+  adviceOpen.value = false
   error.value = null
   activeTab.value = 'overview'
 }
@@ -153,6 +270,7 @@ watch(
     }
     resetState()
     if (id !== null) {
+      void ensureSpecies()
       void loadDetail(id)
       void loadDetections(id)
     }
@@ -215,6 +333,35 @@ const summaryTask = computed(() => detail.value ?? props.summary ?? null)
           </p>
         </div>
         <div class="task-detail__head-actions">
+          <ElButton
+            size="small"
+            text
+            :disabled="taskId === null || !adviceSpecies"
+            aria-label="查看该类别的防治建议"
+            @click="adviceOpen = true"
+          >
+            防治建议
+          </ElButton>
+          <ElDropdown
+            trigger="click"
+            :disabled="taskId === null || exporting !== null"
+            @command="onExportCommand"
+          >
+            <ElButton size="small" text :loading="exporting !== null">
+              {{ exporting ? `导出 ${REPORT_FORMAT_LABELS[exporting]}…` : '导出报告' }}
+            </ElButton>
+            <template #dropdown>
+              <ElDropdownMenu>
+                <ElDropdownItem
+                  v-for="format in (Object.keys(REPORT_FORMAT_LABELS) as ReportFormat[])"
+                  :key="format"
+                  :command="format"
+                >
+                  {{ REPORT_FORMAT_LABELS[format] }}（.{{ format }}）
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
           <ElButton size="small" text aria-label="删除该任务" type="danger" @click="onDelete">
             删除任务
           </ElButton>
@@ -226,13 +373,13 @@ const summaryTask = computed(() => detail.value ?? props.summary ?? null)
 
       <div class="task-detail__cards">
         <div class="task-detail__card task-detail__card--primary">
-          <span class="task-detail__card-label">去重虫数</span>
+          <span class="task-detail__card-label" title="按轨迹去重后的独立目标数，更接近真实虫口">去重虫数</span>
           <span class="num task-detail__card-value">
             {{ formatNumber(counts?.unique_objects ?? summaryTask?.unique_objects ?? 0) }}
           </span>
         </div>
         <div class="task-detail__card">
-          <span class="task-detail__card-label">框总数</span>
+          <span class="task-detail__card-label" title="所有帧中检测框的合计数量">框总数</span>
           <span class="num task-detail__card-value">
             {{ formatNumber(counts?.total_objects ?? summaryTask?.total_objects ?? 0) }}
           </span>
@@ -308,6 +455,46 @@ const summaryTask = computed(() => detail.value ?? props.summary ?? null)
               </ElTag>
             </div>
             <EmptyState v-else compact description="该任务没有分类计数" hint="可能是任务失败或尚未产生结果" />
+          </div>
+
+          <div class="task-detail__feedback">
+            <div class="task-detail__feedback-head">
+              <div>
+                <p class="ip-label">识别反馈</p>
+                <p class="task-detail__hint">
+                  发现误检或漏检可在此记录，仅作校正参考，不会改动本次检测结果。
+                </p>
+              </div>
+              <div class="task-detail__feedback-actions">
+                <ElButton
+                  size="small"
+                  :loading="feedbackBusy"
+                  @click="submitFeedback('false_positive')"
+                >
+                  标记误检
+                </ElButton>
+                <ElButton size="small" :loading="feedbackBusy" @click="submitFeedback('missed')">
+                  标记漏检
+                </ElButton>
+              </div>
+            </div>
+            <ul v-if="feedbacks.length > 0" class="task-detail__feedback-list">
+              <li v-for="item in feedbacks" :key="item.id">
+                <ElTag
+                  size="small"
+                  effect="plain"
+                  :type="item.kind === 'false_positive' ? 'warning' : 'info'"
+                >
+                  {{ item.kind === 'false_positive' ? '误检' : '漏检' }}
+                </ElTag>
+                <span v-if="item.class_name" class="task-detail__feedback-class">
+                  {{ item.class_name }}
+                </span>
+                <span class="task-detail__feedback-note">{{ item.note || '（未填写说明）' }}</span>
+                <span class="task-detail__feedback-time num">{{ formatDateTime(item.created_at) }}</span>
+              </li>
+            </ul>
+            <p v-else class="task-detail__feedback-empty">还没有反馈记录</p>
           </div>
 
         </ElTabPane>
@@ -418,6 +605,7 @@ const summaryTask = computed(() => detail.value ?? props.summary ?? null)
       </ElTabs>
     </div>
   </ElDrawer>
+  <SpeciesAdviceDrawer v-model="adviceOpen" :species="adviceSpecies" />
 </template>
 
 <style scoped lang="scss">
@@ -599,6 +787,72 @@ const summaryTask = computed(() => detail.value ?? props.summary ?? null)
 
   &__image {
     max-height: 420px;
+  }
+
+  &__feedback {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid var(--ip-line-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__feedback-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  &__feedback-actions {
+    display: flex;
+    gap: 6px;
+    flex: 0 0 auto;
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  &__feedback-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+
+    li {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 8px;
+      border: 1px solid var(--ip-line-soft);
+      border-radius: var(--ip-radius-sm);
+      background: var(--ip-panel-2);
+      font-size: var(--ip-fs-xs);
+    }
+  }
+
+  &__feedback-class {
+    color: var(--ip-text);
+    font-weight: 600;
+  }
+
+  &__feedback-note {
+    flex: 1 1 160px;
+    min-width: 0;
+    color: var(--ip-text-2);
+  }
+
+  &__feedback-time {
+    color: var(--ip-text-3);
+    flex: 0 0 auto;
+  }
+
+  &__feedback-empty {
+    font-size: var(--ip-fs-xs);
+    color: var(--ip-text-3);
   }
 }
 </style>

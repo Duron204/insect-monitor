@@ -13,8 +13,15 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..deps import get_current_user, get_db, get_settings, require_center
 from ..models import Detection as DetectionRow
-from ..models import Device, DeviceStatus, Species, Task, User
-from ..schemas import DetectionOut, Page, TaskDetailOut, TaskOut
+from ..models import Device, DeviceStatus, Species, Task, TaskFeedback, User
+from ..schemas import (
+    DetectionOut,
+    Page,
+    TaskDetailOut,
+    TaskFeedbackIn,
+    TaskFeedbackOut,
+    TaskOut,
+)
 from ..services.ownership import owned_or_404, owner_scope
 from ..services.report import build_report
 from ..services.storage import (
@@ -254,6 +261,57 @@ def download_report(
         media_type=_MEDIA_TYPES.get(format, "application/octet-stream"),
         filename=path.name,
     )
+
+
+@router.get("/{task_id}/feedback", response_model=list[TaskFeedbackOut])
+def list_task_feedback(
+    task_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[TaskFeedbackOut]:
+    """当前任务的误检/漏检反馈，最新在前。"""
+    _visible_task(db, task_id, user)
+    rows = (
+        db.query(TaskFeedback)
+        .filter(TaskFeedback.task_id == task_id)
+        .order_by(TaskFeedback.created_at.desc(), TaskFeedback.id.desc())
+        .limit(100)
+        .all()
+    )
+    return [TaskFeedbackOut.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/{task_id}/feedback",
+    response_model=TaskFeedbackOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_task_feedback(
+    task_id: int,
+    payload: TaskFeedbackIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> TaskFeedbackOut:
+    """记录一条误检/漏检反馈（不修改历史检测框）。"""
+    _visible_task(db, task_id, user)
+    note = (payload.note or "").strip() or None
+    class_name = (payload.class_name or "").strip() or None
+    if payload.kind == "false_positive" and not class_name and not note:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="误检反馈需至少提供类别或说明",
+        )
+    row = TaskFeedback(
+        task_id=task_id,
+        user_id=user.id,
+        kind=payload.kind,
+        class_name=class_name,
+        note=note,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return TaskFeedbackOut.model_validate(row)
 
 
 @router.get("/{task_id}/counts")

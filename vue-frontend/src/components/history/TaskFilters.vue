@@ -121,7 +121,7 @@ function reset(): void {
     </div>
 
     <div class="task-filters__actions">
-      <ElButton size="small" :loading="loading" aria-label="应用筛选条件" @click="apply">
+      <ElButton type="primary" size="small" :loading="loading" aria-label="应用筛选条件" @click="apply">
         查询
       </ElButton>
       <ElButton size="small" text aria-label="重置筛选条件" @click="reset">重置</ElButton>

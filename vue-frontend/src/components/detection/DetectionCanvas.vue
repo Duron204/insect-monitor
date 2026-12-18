@@ -22,6 +22,7 @@ const props = withDefaults(
     emptyTitle?: string
     emptyHint?: string
     emptyActionText?: string
+    emptySecondaryText?: string
     loading?: boolean
   }>(),
   {
@@ -32,6 +33,7 @@ const props = withDefaults(
     emptyTitle: '尚未选择检测素材',
     emptyHint: '从左侧选择图片、文件夹或视频，或开启摄像头实时检测',
     emptyActionText: '',
+    emptySecondaryText: '',
     loading: false
   }
 )
@@ -40,6 +42,7 @@ const emit = defineEmits<{
   (event: 'select', key: string | null): void
   (event: 'hover', key: string | null): void
   (event: 'empty-action'): void
+  (event: 'empty-secondary'): void
 }>()
 
 const stageRef = ref<HTMLElement | null>(null)
@@ -69,6 +72,23 @@ const hasContent = computed(() => {
 })
 
 const showEmpty = computed(() => !hasContent.value && !props.loading)
+
+function onCanvasKeydown(event: KeyboardEvent): void {
+  if (event.altKey || event.ctrlKey || event.metaKey) return
+  if (event.key === '+' || event.key === '=') {
+    event.preventDefault()
+    if (canvas.canZoomIn.value) canvas.zoomIn()
+  } else if (event.key === '-' || event.key === '_') {
+    event.preventDefault()
+    if (canvas.canZoomOut.value) canvas.zoomOut()
+  } else if (event.key === '0') {
+    event.preventDefault()
+    canvas.fit()
+  } else if (event.key === '1') {
+    event.preventDefault()
+    canvas.actualSize()
+  }
+}
 
 function redraw(): void {
   if (props.overlayOnly) canvas.drawOverlayOnly()
@@ -129,7 +149,7 @@ defineExpose({ redraw })
         </span>
       </div>
       <div class="detection-canvas__actions">
-        <ElTooltip content="缩小（滚轮向下）" placement="bottom">
+        <ElTooltip content="缩小（滚轮向下 / 键盘 -）" placement="bottom">
           <ElButton
             text
             size="small"
@@ -140,7 +160,7 @@ defineExpose({ redraw })
             －
           </ElButton>
         </ElTooltip>
-        <ElTooltip content="放大（滚轮向上）" placement="bottom">
+        <ElTooltip content="放大（滚轮向上 / 键盘 +）" placement="bottom">
           <ElButton
             text
             size="small"
@@ -151,10 +171,10 @@ defineExpose({ redraw })
             ＋
           </ElButton>
         </ElTooltip>
-        <ElTooltip content="适应窗口（双击画面同效）" placement="bottom">
+        <ElTooltip content="适应窗口（双击画面 / 键盘 0）" placement="bottom">
           <ElButton text size="small" aria-label="适应窗口" @click="canvas.fit()">适应</ElButton>
         </ElTooltip>
-        <ElTooltip content="按原始像素显示" placement="bottom">
+        <ElTooltip content="按原始像素显示（键盘 1）" placement="bottom">
           <ElButton text size="small" aria-label="按原始像素显示" @click="canvas.actualSize()">
             1:1
           </ElButton>
@@ -169,7 +189,9 @@ defineExpose({ redraw })
       <canvas
         :ref="(element) => (canvas.canvasRef.value = element as HTMLCanvasElement | null)"
         class="detection-canvas__layer"
-        aria-label="检测结果叠加画布"
+        tabindex="0"
+        aria-label="检测结果叠加画布，可聚焦后用加减号缩放、0 适应窗口、1 按原始像素显示"
+        @keydown="onCanvasKeydown"
         @wheel.prevent="canvas.onWheel"
         @pointerdown="canvas.onPointerDown"
         @pointermove="canvas.onPointerMove"
@@ -183,7 +205,9 @@ defineExpose({ redraw })
           :description="emptyTitle"
           :hint="emptyHint"
           :action-text="emptyActionText"
+          :secondary-text="emptySecondaryText"
           @action="emit('empty-action')"
+          @secondary="emit('empty-secondary')"
         />
       </div>
 
@@ -198,7 +222,7 @@ defineExpose({ redraw })
     </div>
 
     <p class="detection-canvas__tips">
-      滚轮缩放 · 拖拽平移 · 悬停高亮 · 单击框选（与右栏和表格联动）
+      滚轮缩放 · 拖拽平移 · 键盘 ＋/－ 缩放、0 适应、1 原尺寸 · 悬停高亮 · 单击框选
     </p>
   </div>
 </template>
@@ -281,6 +305,11 @@ defineExpose({ redraw })
     inset: 0;
     display: block;
     cursor: crosshair;
+
+    &:focus-visible {
+      outline: 2px solid var(--ip-primary);
+      outline-offset: -2px;
+    }
   }
 
   &__empty {

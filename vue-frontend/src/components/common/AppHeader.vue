@@ -7,7 +7,7 @@ import {
   ElDropdown,
   ElDropdownItem,
   ElDropdownMenu,
-  ElTooltip
+  ElPopover
 } from 'element-plus'
 import AccountDialog from '@/components/common/AccountDialog.vue'
 import { IS_EDGE } from '@/role'
@@ -78,6 +78,20 @@ const backendTooltip = computed(() => {
 /** 后端回退原因（非空说明配置的后端没生效，实际用了 torch） */
 const fallbackReason = computed(() => models.health?.fallback_reason ?? null)
 
+const backendAdvice = computed(() => {
+  if (models.healthLoading && !models.health) return '正在读取后端健康信息…'
+  if (!models.backendOnline) {
+    return '请确认后端服务已启动，然后点击下方按钮查看模型状态；若服务刚启动，稍候片刻即可恢复。'
+  }
+  if (fallbackReason.value) {
+    return '配置的推理后端未能启用，已自动回退；检测仍可进行，但速度或内存表现可能与预期不同。'
+  }
+  if (!models.modelLoaded) {
+    return '检测后端已在线但尚未加载推理权重，请前往模型管理选择并加载模型后再开始检测。'
+  }
+  return '检测后端与模型均正常，可直接前往检测台开始识别。'
+})
+
 const modelName = computed(() => models.currentName)
 
 /**
@@ -133,6 +147,14 @@ async function logoutAndGoLogin(): Promise<void> {
 function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
   return `ip-dot ip-dot--${tone}`
 }
+
+async function goModels(): Promise<void> {
+  if (route.name !== 'models') await router.push({ name: 'models' })
+}
+
+async function goDetect(): Promise<void> {
+  if (route.name !== 'detect') await router.push({ name: 'detect' })
+}
 </script>
 
 <template>
@@ -163,42 +185,137 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
       <!-- 状态读数条：把后端 / 实时通道 / 模型三组读数收进一个描边容器，
            像仪器面板的一排表头；读数本身仍是真实状态驱动。 -->
       <div class="app-header__readouts" role="group" aria-label="系统状态">
-      <!-- 后端与模型状态本来在标题下重复显示了一次，这里只保留一处，并把
-           版本/设备/权重路径/回退原因都放进提示里。
-           注意**不能加 raw-content**：这些字段（尤其 model_path / fallback_reason /
-           device）来自 /api/health 的服务端字符串，raw-content 会走 innerHTML，
-           等于把后端文本当 HTML 执行；默认的 content 走插值转义，同样一行显示。 -->
-      <ElTooltip :content="backendTooltip" placement="bottom">
-        <div class="app-header__chip" role="status" :aria-label="`后端状态：${backendLabel}`">
-          <span :class="stateClass(backendTone)" aria-hidden="true" />
-          <span class="app-header__chip-text">{{ backendLabel }}</span>
+      <!-- 后端与模型状态：点击读数展开完整信息与直接处置入口。
+           注意内容只用文本插值渲染（不用 raw-content），避免服务端字符串被当作 HTML。 -->
+      <ElPopover
+        placement="bottom"
+        trigger="click"
+        :width="310"
+        popper-class="app-header-pop"
+      >
+        <template #reference>
+          <button
+            class="app-header__chip app-header__chip--action"
+            type="button"
+            :aria-label="`后端状态：${backendLabel}，点击查看详情`"
+          >
+            <span :class="stateClass(backendTone)" aria-hidden="true" />
+            <span class="app-header__chip-text">{{ backendLabel }}</span>
+          </button>
+        </template>
+        <div class="app-header-pop__body">
+          <p class="app-header-pop__title">后端状态 · {{ backendLabel }}</p>
+          <p class="app-header-pop__text">{{ backendTooltip }}</p>
+          <p class="app-header-pop__hint">{{ backendAdvice }}</p>
+          <div class="app-header-pop__actions">
+            <ElButton v-if="!IS_EDGE" size="small" type="primary" plain @click="goModels">
+              前往模型管理
+            </ElButton>
+            <ElButton v-else size="small" type="primary" plain @click="goDetect">
+              前往检测台
+            </ElButton>
+          </div>
         </div>
-      </ElTooltip>
+      </ElPopover>
 
       <!-- 推理后端回退是部署时最容易漏的问题：配置写了 onnx 却在跑 torch，
            只看配置文件发现不了。非空时必须显式告警。 -->
-      <ElTooltip v-if="fallbackReason" :content="fallbackReason" placement="bottom">
-        <div class="app-header__chip app-header__chip--warn" role="alert">
-          <span class="ip-dot ip-dot--warn" aria-hidden="true" />
-          <span class="app-header__chip-text">后端已回退</span>
-        </div>
-      </ElTooltip>
-
-      <div
-        class="app-header__chip"
-        role="status"
-        :aria-label="`实时通道状态：${ui.liveSocketLabel}`"
+      <ElPopover
+        v-if="fallbackReason"
+        placement="bottom"
+        trigger="click"
+        :width="300"
+        popper-class="app-header-pop"
       >
-        <span :class="stateClass(ui.liveSocketTone)" aria-hidden="true" />
-        <span class="app-header__chip-text">实时通道 {{ ui.liveSocketLabel }}</span>
-      </div>
-
-      <!-- 只显示权重文件名；完整路径与指标进提示，避免标题栏被长路径撑开 -->
-      <ElTooltip :content="modelTooltip" placement="bottom">
-        <div class="app-header__chip app-header__chip--model" role="status">
-          <span class="app-header__chip-text ip-truncate">{{ modelName }}</span>
+        <template #reference>
+          <button
+            class="app-header__chip app-header__chip--warn app-header__chip--action"
+            type="button"
+            role="alert"
+          >
+            <span class="ip-dot ip-dot--warn" aria-hidden="true" />
+            <span class="app-header__chip-text">后端已回退</span>
+          </button>
+        </template>
+        <div class="app-header-pop__body">
+          <p class="app-header-pop__title">推理后端已回退</p>
+          <p class="app-header-pop__text">{{ fallbackReason }}</p>
+          <p class="app-header-pop__hint">
+            配置的推理后端未能启用，系统已自动回退到可用后端；不影响识别结果，但速度或内存占用可能不同。
+          </p>
         </div>
-      </ElTooltip>
+      </ElPopover>
+
+      <ElPopover
+        placement="bottom"
+        trigger="click"
+        :width="290"
+        popper-class="app-header-pop"
+      >
+        <template #reference>
+          <button
+            class="app-header__chip app-header__chip--action"
+            type="button"
+            :aria-label="`实时通道状态：${ui.liveSocketLabel}，点击查看说明`"
+          >
+            <span :class="stateClass(ui.liveSocketTone)" aria-hidden="true" />
+            <span class="app-header__chip-text">实时通道 {{ ui.liveSocketLabel }}</span>
+          </button>
+        </template>
+        <div class="app-header-pop__body">
+          <p class="app-header-pop__title">实时通道 · {{ ui.liveSocketLabel }}</p>
+          <p class="app-header-pop__hint">
+            实时通道用于摄像头实时检测。未开启摄像头时显示“未启用”属正常；若摄像头已开启却一直重连，请检查是否在其他页面占用了实时通道或网络是否中断。
+          </p>
+          <div class="app-header-pop__actions">
+            <ElButton
+              size="small"
+              type="primary"
+              plain
+              :disabled="route.name === 'detect'"
+              @click="goDetect"
+            >
+              前往检测台
+            </ElButton>
+          </div>
+        </div>
+      </ElPopover>
+
+      <!-- 只显示权重文件名；完整路径与指标放进点击详情，避免标题栏被长路径撑开 -->
+      <ElPopover
+        placement="bottom"
+        trigger="click"
+        :width="310"
+        popper-class="app-header-pop"
+      >
+        <template #reference>
+          <button
+            class="app-header__chip app-header__chip--model app-header__chip--action"
+            type="button"
+            :aria-label="`当前模型：${modelName}，点击查看详情`"
+          >
+            <span class="app-header__chip-text ip-truncate">{{ modelName }}</span>
+          </button>
+        </template>
+        <div class="app-header-pop__body">
+          <p class="app-header-pop__title">当前模型 · {{ modelName }}</p>
+          <p class="app-header-pop__text">{{ modelTooltip }}</p>
+          <p class="app-header-pop__hint">
+            切换模型会重新加载权重，通常需要数秒，期间新的检测请求可能短暂失败；建议等当前任务结束后再切换。
+          </p>
+          <div class="app-header-pop__actions">
+            <ElButton
+              size="small"
+              type="primary"
+              plain
+              :disabled="route.name === 'models'"
+              @click="goModels"
+            >
+              前往模型管理
+            </ElButton>
+          </div>
+        </div>
+      </ElPopover>
       </div>
 
       <ElDropdown trigger="click" @command="handleCommand">
@@ -327,6 +444,20 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
     border-left: 1px solid var(--ip-line);
   }
 
+  &__chip--action {
+    font-family: inherit;
+    cursor: pointer;
+    transition:
+      border-color var(--ip-dur-fast) var(--ip-ease),
+      background var(--ip-dur-fast) var(--ip-ease),
+      box-shadow var(--ip-dur-fast) var(--ip-ease);
+
+    &:hover {
+      border-color: var(--ip-primary-line);
+      box-shadow: 0 4px 12px -8px var(--ip-primary-glow);
+    }
+  }
+
   &__chip-text {
     font-size: 12px;
   }
@@ -409,3 +540,51 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
     display: none;
   }
 }</style>
+
+
+<style lang="scss">
+.app-header-pop.el-popover.el-popper {
+  padding: 14px;
+  border-radius: var(--ip-radius-lg);
+  border-color: var(--ip-line);
+  box-shadow: var(--ip-shadow-md);
+}
+
+.app-header-pop {
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  &__title {
+    margin: 0;
+    font-size: var(--ip-fs-sm);
+    font-weight: 650;
+    color: var(--ip-text);
+  }
+
+  &__text {
+    margin: 0;
+    font-size: var(--ip-fs-xs);
+    line-height: 1.65;
+    color: var(--ip-text-2);
+    white-space: pre-line;
+    word-break: break-all;
+  }
+
+  &__hint {
+    margin: 0;
+    font-size: var(--ip-fs-xs);
+    line-height: 1.6;
+    color: var(--ip-text-3);
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 2px;
+  }
+}
+</style>

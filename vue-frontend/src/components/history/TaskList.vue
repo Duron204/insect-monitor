@@ -37,8 +37,9 @@ const props = withDefaults(
     pageSize: number
     loading?: boolean
     activeTaskId?: number | null
+    hasFilters?: boolean
   }>(),
-  { loading: false, activeTaskId: null }
+  { loading: false, activeTaskId: null, hasFilters: false }
 )
 
 /** el-table 的插槽把 row 推断为 DefaultRow，而事件载荷要求 TaskOut，这里统一收窄。 */
@@ -101,7 +102,19 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
 
 <template>
   <section class="task-list ip-panel" aria-label="任务列表">
-    <template v-if="!isEmpty">
+    <div
+      v-if="loading && items.length === 0"
+      class="task-list__skeleton"
+      aria-label="正在加载任务列表"
+      aria-busy="true"
+    >
+      <div v-for="n in 6" :key="n" class="task-list__skeleton-row">
+        <span class="ip-skeleton task-list__skeleton-thumb" />
+        <span class="ip-skeleton ip-skeleton--text task-list__skeleton-line" />
+        <span class="ip-skeleton ip-skeleton--text task-list__skeleton-short" />
+      </div>
+    </div>
+    <template v-else-if="!isEmpty">
       <div>
         <ElTable
           :data="items"
@@ -123,7 +136,11 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
                   @click.stop
                 >
                   <template #error>
-                    <span class="task-list__thumb-err" aria-label="标注图已不在本机">
+                    <span
+                      class="task-list__thumb-err"
+                      aria-label="标注图已不在本机"
+                      title="标注图已被清理或不可访问，任务数据仍保留"
+                    >
                       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
                         <path
                           d="M4 5h16v14H4zM8 13l2.5-2.5 2 2L15 10l5 5"
@@ -254,9 +271,13 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
 
     <EmptyState
       v-else
-      description="还没有任何检测任务"
-      hint="到检测台上传一张图片即可生成第一条历史记录"
-      action-text="前往检测台"
+      :description="hasFilters ? '没有符合条件的任务' : '还没有任何检测任务'"
+      :hint="
+        hasFilters
+          ? '可放宽筛选条件或点击「重置」后再试'
+          : '到检测台上传一张图片即可生成第一条历史记录'
+      "
+      :action-text="hasFilters ? '' : '前往检测台'"
       @action="emit('empty-action')"
     />
   </section>
@@ -334,6 +355,41 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
     padding: 12px 16px;
     border-top: 1px solid var(--ip-line-soft);
     background: var(--ip-panel-2);
+  }
+
+  &__skeleton {
+    display: flex;
+    flex-direction: column;
+    padding: 8px 12px;
+  }
+
+  &__skeleton-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 4px;
+    border-bottom: 1px solid var(--ip-line-soft);
+
+    &:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  &__skeleton-thumb {
+    width: 68px;
+    height: 46px;
+    flex: 0 0 auto;
+    border-radius: 10px;
+  }
+
+  &__skeleton-line {
+    flex: 1 1 auto;
+    max-width: 260px;
+  }
+
+  &__skeleton-short {
+    width: 90px;
+    flex: 0 0 auto;
   }
 }
 

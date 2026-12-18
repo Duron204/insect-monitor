@@ -37,7 +37,7 @@ const CONFIG_PRESETS: { label: string; conf: number; iou: number; hint: string }
 ]
 
 const liveHint = computed(() =>
-  props.liveConnected ? '改动立即生效（已下发到实时通道）' : '改动将随下一次检测请求发送'
+  props.liveConnected ? '改动立即生效（已下发到实时通道）' : '改动将在下一次检测时生效'
 )
 
 function onConf(value: number | number[]): void {
@@ -79,7 +79,7 @@ function applyPreset(conf: number, iou: number): void {
         aria-label="置信度阈值"
         @update:model-value="onConf"
       />
-      <p class="param-panel__hint">低于该置信度的目标会被丢弃</p>
+      <p class="param-panel__hint">低于该分数（0–1）的目标会被丢弃：调低更灵敏，误检可能增多；默认 0.25</p>
     </div>
 
     <div class="param-panel__field">
@@ -98,7 +98,7 @@ function applyPreset(conf: number, iou: number): void {
         aria-label="重叠度阈值"
         @update:model-value="onIou"
       />
-      <p class="param-panel__hint">非极大值抑制的合并阈值</p>
+      <p class="param-panel__hint">重叠框合并阈值（NMS）：越低越容易把相邻目标合并成一个；默认 0.45</p>
     </div>
 
     <div class="param-panel__presets">

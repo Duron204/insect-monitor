@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElButton, ElInput } from 'element-plus'
+import type { InputInstance } from 'element-plus'
 import SpeciesCard from '@/components/species/SpeciesCard.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorBanner from '@/components/common/ErrorBanner.vue'
@@ -20,7 +21,15 @@ const disclaimer = ref<string[]>([])
 const loading = ref(false)
 const error = ref<string | null>(null)
 const keyword = ref('')
+const searchInput = ref<InputInstance | null>(null)
 const showDisclaimer = ref(readString(DISCLAIMER_KEY, '1') === '1')
+
+function onGlobalKeydown(event: KeyboardEvent): void {
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+    event.preventDefault()
+    searchInput.value?.focus()
+  }
+}
 
 function toggleDisclaimer(): void {
   showDisclaimer.value = !showDisclaimer.value
@@ -58,6 +67,7 @@ async function load(): Promise<void> {
 }
 
 onMounted(async () => {
+  window.addEventListener('keydown', onGlobalKeydown)
   await load()
   // 外部跳转（?class=3）：用中文名预填搜索，直接定位到那张卡
   const wanted = Number(route.query.class)
@@ -65,6 +75,10 @@ onMounted(async () => {
     const target = species.value.find((item) => item.class_id === wanted)
     if (target) keyword.value = target.zh_name
   }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
 
 function onEmptyAction(): void {
@@ -113,19 +127,21 @@ function onEmptyAction(): void {
 
     <header class="species-view__bar ip-panel">
       <div class="species-view__bar-left">
-        <h2 class="ip-section-title">知识库</h2>
+        <span class="species-view__summary">识别对象档案</span>
         <span class="species-view__count num">
           {{ filtered.length }} / {{ species.length }} 条
         </span>
       </div>
       <div class="species-view__bar-right">
         <ElInput
+          ref="searchInput"
           v-model="keyword"
           size="small"
           clearable
-          placeholder="搜索中文名 / 学名 / 寄主作物"
+          placeholder="搜索中文名 / 学名 / 寄主作物（Ctrl+F）"
           aria-label="搜索知识库条目"
           class="species-view__search"
+          @keydown.esc="keyword = ''"
         />
         <ElButton size="small" :loading="loading" aria-label="刷新知识库" @click="load">
           刷新
@@ -146,6 +162,15 @@ function onEmptyAction(): void {
       :action-text="species.length === 0 ? '重新加载' : '清空搜索'"
       @action="onEmptyAction"
     />
+
+    <section
+      v-else-if="loading && species.length === 0"
+      class="species-view__grid"
+      aria-label="正在加载知识库"
+      aria-busy="true"
+    >
+      <div v-for="n in 6" :key="n" class="ip-skeleton species-view__skeleton-card" />
+    </section>
 
     <section v-else class="species-view__grid">
       <SpeciesCard v-for="item in filtered" :key="item.class_id" :species="item" />
@@ -225,9 +250,20 @@ function onEmptyAction(): void {
     gap: 10px;
   }
 
+  &__summary {
+    font-size: var(--ip-fs-sm);
+    font-weight: 650;
+    color: var(--ip-text-2);
+  }
+
   &__count {
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-3);
+  }
+
+  &__skeleton-card {
+    height: 168px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__bar-right {

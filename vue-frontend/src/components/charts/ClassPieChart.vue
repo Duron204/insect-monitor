@@ -89,11 +89,23 @@ const hovered = computed(() => {
       <span class="class-pie__total num">合计 {{ total }}</span>
     </header>
 
+    <div
+      v-if="loading && slices.length === 0"
+      class="class-pie__skeleton"
+      aria-label="正在加载类别分布"
+      aria-busy="true"
+    >
+      <span class="ip-skeleton class-pie__skeleton-ring" />
+      <div class="class-pie__skeleton-lines">
+        <span v-for="n in 4" :key="n" class="ip-skeleton ip-skeleton--text" />
+      </div>
+    </div>
+
     <EmptyState
-      v-if="slices.length === 0"
+      v-else-if="slices.length === 0"
       compact
-      :description="loading ? '正在加载统计…' : '所选时间范围内没有检出记录'"
-      :hint="loading ? '' : '换个时间范围，或先在检测台跑一次检测'"
+      description="所选时间范围内没有检出记录"
+      hint="换个时间范围，或先在检测台跑一次检测"
     />
 
     <div v-else class="class-pie__body">
@@ -158,6 +170,32 @@ const hovered = computed(() => {
 </template>
 
 <style scoped lang="scss">
+.class-pie__skeleton {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 16px 6px 20px;
+}
+
+.class-pie__skeleton-ring {
+  width: 132px;
+  height: 132px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+}
+
+.class-pie__skeleton-lines {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.class-pie__skeleton-lines .ip-skeleton:nth-child(1) { width: 88%; }
+.class-pie__skeleton-lines .ip-skeleton:nth-child(2) { width: 70%; }
+.class-pie__skeleton-lines .ip-skeleton:nth-child(3) { width: 78%; }
+.class-pie__skeleton-lines .ip-skeleton:nth-child(4) { width: 56%; }
+
 .class-pie {
   display: flex;
   flex-direction: column;

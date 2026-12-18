@@ -4,17 +4,22 @@ withDefaults(
     description?: string
     hint?: string
     actionText?: string
+    secondaryText?: string
     compact?: boolean
   }>(),
   {
     description: '暂无数据',
     hint: '',
     actionText: '',
+    secondaryText: '',
     compact: false
   }
 )
 
-const emit = defineEmits<{ (event: 'action'): void }>()
+const emit = defineEmits<{
+  (event: 'action'): void
+  (event: 'secondary'): void
+}>()
 </script>
 
 <template>
@@ -41,6 +46,15 @@ const emit = defineEmits<{ (event: 'action'): void }>()
       @click="emit('action')"
     >
       {{ actionText }}
+    </button>
+    <button
+      v-if="secondaryText"
+      class="empty-state__secondary"
+      type="button"
+      :aria-label="secondaryText"
+      @click="emit('secondary')"
+    >
+      {{ secondaryText }}
     </button>
   </div>
 </template>
@@ -104,6 +118,21 @@ const emit = defineEmits<{ (event: 'action'): void }>()
     &:hover {
       transform: translateY(-1px);
       box-shadow: 0 14px 26px -10px var(--ip-primary-glow);
+    }
+  }
+
+  &__secondary {
+    margin-top: 2px;
+    padding: 4px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--ip-primary);
+    font-size: var(--ip-fs-sm);
+    font-weight: 600;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
     }
   }
 }</style>

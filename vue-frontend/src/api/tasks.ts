@@ -1,9 +1,11 @@
-import { del, download, get, saveBlob, type DownloadedFile } from './client'
+import { del, download, get, post, saveBlob, type DownloadedFile } from './client'
 import type {
   Detection,
   PageOut,
   TaskCountsOut,
   TaskDetailOut,
+  TaskFeedbackOut,
+  TaskFeedbackPayload,
   TaskOut
 } from '@/types'
 
@@ -54,6 +56,17 @@ export function deleteTask(id: number): Promise<void> {
 
 export function getTaskCounts(id: number): Promise<TaskCountsOut> {
   return get<TaskCountsOut>(`/tasks/${id}/counts`)
+}
+
+export function listTaskFeedback(id: number): Promise<TaskFeedbackOut[]> {
+  return get<TaskFeedbackOut[]>(`/tasks/${id}/feedback`)
+}
+
+export function createTaskFeedback(
+  id: number,
+  payload: TaskFeedbackPayload
+): Promise<TaskFeedbackOut> {
+  return post<TaskFeedbackOut>(`/tasks/${id}/feedback`, payload)
 }
 
 export const REPORT_FORMATS = ['xlsx', 'docx', 'html', 'pdf'] as const

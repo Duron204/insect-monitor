@@ -406,6 +406,33 @@ class Detection(Base):
         return f"<Detection {self.id} task={self.task_id} {self.class_name} @{self.frame_index}>"
 
 
+# ---------------------------------------------------------------- 检测反馈
+class TaskFeedback(Base):
+    """用户对任务识别结果的纠错记录（误检 / 漏检）。
+
+    只记录反馈、不修改历史检测框，避免审计口径被悄悄改写；
+    后续统计与模型迭代可据此回溯问题样本。
+    """
+
+    __tablename__ = "task_feedback"
+    __table_args__ = (
+        Index("ix_task_feedback_task", "task_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    task_id: Mapped[int] = mapped_column(
+        ForeignKey("tasks.id", ondelete="CASCADE")
+    )
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    #: false_positive（误检）| missed（漏检）
+    kind: Mapped[str] = mapped_column(String(16))
+    class_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 # ---------------------------------------------------------------- 告警
 class Alert(Base):
     """一条告警。

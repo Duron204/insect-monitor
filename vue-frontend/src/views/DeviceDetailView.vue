@@ -22,7 +22,7 @@ import DeviceHealth from '@/components/device/DeviceHealth.vue'
 import { normalizeError } from '@/api'
 import { getDevice } from '@/api/devices'
 import { useDevicesStore } from '@/stores/devices'
-import { formatDateTime } from '@/utils'
+import { formatDateTime, formatRelative } from '@/utils'
 import { confirmAction, notifyApiError } from '@/utils/notify'
 import type { DeviceOut } from '@/types'
 
@@ -177,7 +177,6 @@ onBeforeUnmount(() => {
     <header class="detail__bar ip-panel">
       <div class="detail__identity">
         <ElButton text size="small" @click="router.push({ name: 'devices' })">← 我的设备</ElButton>
-        <span class="ip-dot" :class="device?.online ? 'ip-dot--ok' : 'ip-dot--off'" aria-hidden="true" />
         <div class="detail__titles">
           <template v-if="editingName">
             <div class="detail__rename">
@@ -203,10 +202,34 @@ onBeforeUnmount(() => {
               {{ title }}
               <ElButton text size="small" type="primary" @click="startEdit">改名</ElButton>
             </h2>
-            <p class="ip-page-sub">
-              {{ device?.online ? '在线' : '离线' }}
-              <template v-if="device?.model"> · <span class="num">{{ device.model }}</span></template>
-              <template v-if="device"> · <span class="num">{{ device.hardware_id }}</span></template>
+            <p class="detail__sub">
+              <span
+                class="detail__state"
+                :class="device?.online ? 'is-online' : 'is-offline'"
+              >
+                <span
+                  class="ip-dot"
+                  :class="device?.online ? 'ip-dot--ok' : 'ip-dot--off'"
+                  aria-hidden="true"
+                />
+                {{ device?.online ? '在线' : '离线' }}
+              </span>
+              <template v-if="device?.last_seen_at">
+                <span class="detail__meta-item num">
+                  最近心跳 {{ formatRelative(device.last_seen_at) }}
+                </span>
+              </template>
+              <template v-if="device?.last_task_at">
+                <span class="detail__meta-item num">
+                  最近上报 {{ formatRelative(device.last_task_at) }}
+                </span>
+              </template>
+              <template v-if="device?.model">
+                <span class="detail__meta-item num">{{ device.model }}</span>
+              </template>
+              <template v-if="device">
+                <span class="detail__meta-item num">{{ device.hardware_id }}</span>
+              </template>
             </p>
           </template>
         </div>
@@ -280,6 +303,40 @@ onBeforeUnmount(() => {
 
   &__titles {
     min-width: 0;
+  }
+
+  &__sub {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    margin-top: 2px;
+    font-size: var(--ip-fs-xs);
+    color: var(--ip-text-3);
+  }
+
+  &__state {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    font-size: var(--ip-fs-xs);
+    font-weight: 600;
+
+    &.is-online {
+      color: var(--ip-primary-hover);
+      background: var(--ip-primary-weak);
+    }
+
+    &.is-offline {
+      color: var(--ip-text-2);
+      background: var(--ip-panel-3);
+    }
+  }
+
+  &__meta-item {
+    white-space: nowrap;
   }
 
   &__rename {

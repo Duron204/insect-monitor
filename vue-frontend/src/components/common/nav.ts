@@ -20,7 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
     name: 'detect',
     title: '检测台',
     icon: 'Aim',
-    hint: '单图 / 批量 / 视频 / 摄像头',
+    hint: '单图 · 批量 · 视频 · 摄像头',
     roles: ['center', 'edge']
   },
   {
@@ -63,7 +63,7 @@ export const NAV_ITEMS: NavItem[] = [
     name: 'devices',
     title: '我的设备',
     icon: 'Devices',
-    hint: '绑定树莓派 · 实时画面 · 检测结果',
+    hint: '绑定与实时画面',
     roles: ['center']
   },
   {

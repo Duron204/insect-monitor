@@ -76,10 +76,10 @@ export const useHistoryStore = defineStore('history', () => {
     await fetch()
   }
 
-  async function remove(id: number): Promise<boolean> {
+  async function remove(id: number, silent = false): Promise<boolean> {
     try {
       await deleteTask(id)
-      notifySuccess(`已删除任务 #${String(id).padStart(6, '0')}`)
+      if (!silent) notifySuccess(`已删除任务 #${String(id).padStart(6, '0')}`)
       if (items.value.length === 1 && page.value > 1) page.value -= 1
       await fetch()
       return true

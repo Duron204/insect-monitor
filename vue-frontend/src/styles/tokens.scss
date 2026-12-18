@@ -26,7 +26,7 @@
   /* ---- 文字 ---- */
   --ip-text: #10261b;
   --ip-text-2: #3f594b;
-  --ip-text-3: #6f8779;
+  --ip-text-3: #5f786a;
   --ip-text-inv: #ffffff;
 
   /* ---- 主色（鲜绿：鲜活、生长感，用于按钮、激活态与关键数值） ---- */
@@ -98,14 +98,14 @@
   --ip-sidebar-w: 240px;
   --ip-sidebar-w-collapsed: 76px;
 
-  /* ---- 字号体系（12.5px 为可读下限，页面级标题拉开层级） ---- */
+  /* ---- 字号体系（13px 为可读下限，页面级标题拉开层级） ---- */
   --ip-fs-hero: clamp(30px, 1.8vw + 12px, 40px);
   --ip-fs-page: clamp(21px, 0.6vw + 12px, 26px);
   --ip-fs-title: clamp(15px, 0.3vw + 11px, 17px);
   --ip-fs-md: clamp(14px, 0.3vw + 11px, 16px);
   --ip-fs-body: clamp(13.5px, 0.2vw + 11px, 15px);
   --ip-fs-sm: clamp(13px, 0.2vw + 10px, 14px);
-  --ip-fs-xs: 12.5px;
+  --ip-fs-xs: 13px;
   --ip-lh-tight: 1.25;
   --ip-lh: 1.55;
 

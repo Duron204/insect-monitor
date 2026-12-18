@@ -1,4 +1,5 @@
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { h } from 'vue'
+import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import type { NormalizedError } from '@/api/client'
 
 /**
@@ -70,4 +71,54 @@ export async function confirmAction(options: ConfirmOptions): Promise<boolean> {
   } catch {
     return false
   }
+}
+
+/**
+ * 可撤销提示：先乐观隐藏/提示，超时后执行 onExpire 真正提交；
+ * 点击“撤销”则取消提交并执行 onUndo。返回手动关闭函数。
+ */
+export function notifyUndoable(
+  message: string,
+  onUndo: () => void,
+  onExpire: () => void,
+  duration = 5000
+): () => void {
+  let settled = false
+  let timer = 0
+  const close = (): void => {
+    notification.close()
+  }
+  const settle = (expire: boolean): void => {
+    if (settled) return
+    settled = true
+    window.clearTimeout(timer)
+    close()
+    if (expire) onExpire()
+    else onUndo()
+  }
+  const notification = ElNotification({
+    type: 'success',
+    title: '已删除',
+    message: h('div', { class: 'ip-undo' }, [
+      h('span', { class: 'ip-undo__text' }, message),
+      h(
+        'button',
+        {
+          type: 'button',
+          class: 'ip-undo__btn',
+          onClick: (event: MouseEvent) => {
+            event.stopPropagation()
+            settle(false)
+          }
+        },
+        '撤销'
+      )
+    ]),
+    duration: 0,
+    showClose: false,
+    position: 'bottom-right',
+    customClass: 'ip-undo-notice'
+  })
+  timer = window.setTimeout(() => settle(true), duration)
+  return () => settle(false)
 }

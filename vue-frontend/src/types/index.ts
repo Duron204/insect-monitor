@@ -451,6 +451,25 @@ export interface TaskOut {
   error: string | null
 }
 
+/** 任务识别反馈：false_positive 误检 | missed 漏检 */
+export type TaskFeedbackKind = 'false_positive' | 'missed'
+
+export interface TaskFeedbackOut {
+  id: number
+  task_id: number
+  user_id: number | null
+  kind: TaskFeedbackKind | string
+  class_name: string | null
+  note: string | null
+  created_at: string | null
+}
+
+export interface TaskFeedbackPayload {
+  kind: TaskFeedbackKind
+  class_name?: string | null
+  note?: string | null
+}
+
 /** GET /api/tasks/{id} —— TaskOut 加上 counts 与 progress */
 export interface TaskDetailOut extends TaskOut {
   counts: CountMap

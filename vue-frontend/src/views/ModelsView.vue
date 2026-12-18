@@ -72,14 +72,22 @@ async function onFilePicked(event: Event): Promise<void> {
   }
 }
 
+function clearError(): void {
+  error.value = null
+  models.error = null
+}
+
 async function onSelect(model: ModelOut): Promise<void> {
   const crossScenario =
     model.scenario != null && model.scenario !== '' && model.scenario !== models.activeScenario
+  const impact =
+    '切换时会重新加载推理权重，通常需要数秒；期间新的检测请求与实时通道可能短暂失败，建议先等当前任务结束。'
   const message = crossScenario
     ? `「${model.name}」属于「${scenarioLabel(model.scenario)}」场景。\n\n` +
       `切换后会把类别表与防治建议一并换成该场景（当前为「${activeLabel.value}」），` +
-      '并写入 config.yaml，重启后仍生效。\n\n确定切换？'
-    : `确认把当前模型切换到「${model.name}」？\n切换后新的检测请求与实时通道都会使用该权重。`
+      '并写入 config.yaml，重启后仍生效。\n\n' +
+      `${impact}\n\n确定切换？`
+    : `确认把当前模型切换到「${model.name}」？\n切换后新的检测请求与实时通道都会使用该权重。\n\n${impact}`
   const ok = await confirmAction({
     title: '切换检测模型',
     message,
@@ -163,18 +171,22 @@ onMounted(() => {
       <span class="num models-view__upload-percent">{{ uploadPercent }}%</span>
     </div>
 
-    <ErrorBanner :message="error" title="模型操作失败" @close="error = null" />
+    <ErrorBanner
+      :message="error || models.error"
+      title="模型操作失败"
+      @close="clearError"
+    />
 
     <section v-if="showRecommendation && recommendation" class="models-view__banner" role="status">
       <span class="models-view__banner-icon" aria-hidden="true">!</span>
       <div class="models-view__banner-body">
-        <p class="models-view__banner-title">精度最高，建议切换</p>
+        <p class="models-view__banner-title">推荐模型 · 精度更高</p>
         <p class="models-view__banner-text">
           推荐模型「{{ recommendation.name }}」
           <template v-if="recommendation.map50_95 !== null">
             （mAP50-95 {{ recommendation.map50_95.toFixed(3) }}）
           </template>
-          精度优于当前模型，点击右侧按钮即可切换。
+          精度高于当前模型，由后端按模型库精度指标排序给出。切换会重新加载权重（通常数秒），期间新检测请求可能短暂失败。
         </p>
       </div>
       <ElButton
@@ -189,8 +201,17 @@ onMounted(() => {
       </ElButton>
     </section>
 
+    <section
+      v-if="models.loading && models.items.length === 0"
+      class="models-view__grid models-view__skeleton"
+      aria-label="正在加载模型注册表"
+      aria-busy="true"
+    >
+      <div v-for="n in 3" :key="n" class="ip-skeleton models-view__skeleton-card" />
+    </section>
+
     <EmptyState
-      v-if="models.items.length === 0 && !models.loading"
+      v-else-if="models.items.length === 0"
       description="注册表里还没有模型"
       :hint="
         IS_EDGE
@@ -392,6 +413,11 @@ onMounted(() => {
   &__banner-text {
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-2);
+  }
+
+  &__skeleton-card {
+    height: 206px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__grid {

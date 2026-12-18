@@ -27,7 +27,7 @@ interface ModeEntry {
 }
 
 const MODES: ModeEntry[] = [
-  { mode: 'image', title: '选择图片', hint: '单张图像检测', action: 'pick-image' },
+  { mode: 'image', title: '选择图片', hint: '单张 · 可拖拽/粘贴', action: 'pick-image' },
   { mode: 'batch', title: '选择文件夹', hint: '多图批量（≤50）', action: 'pick-folder' },
   { mode: 'video', title: '选择视频', hint: '后台逐帧检测', action: 'pick-video' },
   { mode: 'camera', title: '开启摄像头', hint: '实时流检测', action: 'camera' }

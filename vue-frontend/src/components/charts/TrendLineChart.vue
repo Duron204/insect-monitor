@@ -98,10 +98,19 @@ function shortDate(value: string): string {
       </span>
     </header>
 
+    <div
+      v-if="loading && items.length === 0"
+      class="trend-line__skeleton"
+      aria-label="正在加载按天趋势"
+      aria-busy="true"
+    >
+      <span class="ip-skeleton trend-line__skeleton-block" :style="{ height: `${height}px` }" />
+    </div>
+
     <EmptyState
-      v-if="items.length === 0"
+      v-else-if="items.length === 0"
       compact
-      :description="loading ? '正在加载统计…' : '所选时间范围内没有按天数据'"
+      description="所选时间范围内没有按天数据"
       hint=""
     />
 
@@ -186,6 +195,15 @@ function shortDate(value: string): string {
 </template>
 
 <style scoped lang="scss">
+.trend-line__skeleton {
+  padding: 10px 0 6px;
+}
+
+.trend-line__skeleton-block {
+  width: 100%;
+  border-radius: var(--ip-radius);
+}
+
 .trend-line {
   display: flex;
   flex-direction: column;
