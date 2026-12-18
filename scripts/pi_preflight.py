@@ -5,7 +5,8 @@
     ./.venv/bin/python scripts/pi_preflight.py     # 树莓派（推荐）
     python3 scripts/pi_preflight.py                # 依赖已装进系统 Python 时
 
-它只读不写（摄像头出一张临时图后立即删除），不会启动或停止服务。
+不会启动或停止任何服务；除磁盘检查会在 backend/data、outputs、uploads 写删一个
+探针文件、摄像头出一张临时图后立即删除外，不修改任何东西。
 检查项：
     1 解释器与依赖      2 edge 权重      3 ONNX 模型能否加载并推理
     4 摄像头出图        5 systemd 服务   6 中心端连通性
@@ -51,10 +52,10 @@ def is_windows() -> bool:
 def check_python() -> None:
     major, minor = sys.version_info[:2]
     detail = f"Python {major}.{minor} @ {sys.executable}"
-    if (major, minor) >= (3, 9):
+    if (major, minor) >= (3, 10):
         add(OK, "解释器版本", detail)
     else:
-        add(FAIL, "解释器版本", f"{detail}（需要 3.9+）")
+        add(FAIL, "解释器版本", f"{detail}（需要 3.10+，与 start_all.py 一致）")
 
     required = {
         "cv2": "opencv（apt: python3-opencv 或 pip: opencv-python-headless）",
@@ -64,6 +65,12 @@ def check_python() -> None:
         "uvicorn": "uvicorn",
         "sqlalchemy": "sqlalchemy",
         "yaml": "pyyaml",
+        "cryptography": "cryptography（设备签名）",
+        "jwt": "PyJWT（令牌）",
+        "bcrypt": "bcrypt（口令）",
+        "multipart": "python-multipart（上传）",
+        "websockets": "websockets（推流/实时检测）",
+        "PIL": "Pillow（画框/写报告）",
     }
     missing = []
     for mod, hint in required.items():
@@ -74,7 +81,7 @@ def check_python() -> None:
     if missing:
         add(FAIL, "运行依赖", "；".join("缺少 " + m for m in missing))
     else:
-        add(OK, "运行依赖", "cv2 / numpy / onnxruntime / fastapi / uvicorn / sqlalchemy / yaml")
+        add(OK, "运行依赖", "cv2 / numpy / onnxruntime / fastapi / uvicorn / sqlalchemy / yaml / 鉴权与上传依赖")
 
 
 def load_config() -> dict:
@@ -89,6 +96,14 @@ def load_config() -> dict:
 
 
 # ---------------------------------------------------------------- 2 权重
+def _display_path(path: Path) -> str:
+    """项目内的路径显示相对路径；项目外的绝对路径（允许配置）原样显示。"""
+    try:
+        return str(path.relative_to(ROOT))
+    except ValueError:
+        return str(path)
+
+
 def check_weights(cfg: dict) -> Path | None:
     """优先用 config.yaml 指定的 .onnx；中心端配置常是 .pt，此时退回 weights/edge/。"""
     candidates: list[Path] = []
@@ -109,7 +124,7 @@ def check_weights(cfg: dict) -> Path | None:
     for path in candidates:
         if path.is_file() and path.stat().st_size > 1024 * 1024:
             size_mb = path.stat().st_size / (1024 * 1024)
-            add(OK, "edge 权重", f"{path.relative_to(ROOT)}（{size_mb:.1f} MB）")
+            add(OK, "edge 权重", f"{_display_path(path)}（{size_mb:.1f} MB）")
             return path
     add(
         FAIL,
@@ -306,7 +321,7 @@ def main() -> int:
     if failed:
         print("  有 FAIL：按上面的提示修完再重跑本脚本。")
     else:
-        print("  没有 FAIL：现场可以按 1 小时脚本走一遍了。")
+        print("  没有 FAIL：现场可以正式上线了（建议再用 journalctl -u insect-backend -f 观察一轮抓拍）。")
     print("=" * 66)
     return 1 if failed else 0
 

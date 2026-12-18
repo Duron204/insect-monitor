@@ -10,7 +10,6 @@ from __future__ import annotations
 import hashlib
 import logging
 import shutil
-from dataclasses import replace
 from pathlib import Path
 
 from anyio import to_thread
@@ -21,7 +20,13 @@ from ..config import Settings
 from ..deps import get_current_user, get_db, require_center
 from ..models import ModelInfo, User
 from ..schemas import ModelListOut, ModelOut, ModelSelectIn
-from ..services import knowledge, scenarios
+from ..services import knowledge
+from ..services.model_switch import (
+    ModelSwitchError,
+    check_selectable,
+    is_visible_row,
+    switch_to_model,
+)
 from ..services.registry import best_recommendation, ranked, sync
 from ..services.storage import UploadTooLarge, safe_filename, save_upload_stream
 
@@ -61,49 +66,7 @@ def _validate_onnx_model(source: bytes | Path) -> None:
         raise CheckpointRejected("ONNX 权重没有输入或输出节点，不是可推理的模型。")
 
 
-def _role(settings: Settings) -> str:
-    """本端模型库的身份：主机只认 pc 权重，树莓派只认 edge 权重。"""
-    return "edge" if settings.server.edge_mode else "pc"
-
-
-def _visible_row(row: ModelInfo, settings: Settings) -> bool:
-    """本端模型列表里是否该出现这一行。
-
-    判据是"当前推理后端能不能加载"，不是"权重放在哪个目录"：
-    - onnx 后端（默认轻量安装）→ 所有 .onnx 都列出来（含 weights/edge/ 下的）；
-    - torch 后端 → 只列本端角色目录下的 .pt，避免用户点了才发现没有 torch。
-    """
-    if not row.exists:
-        return False
-    is_onnx = row.path.lower().endswith(".onnx")
-    backend = str(settings.inference.backend or "").strip().lower()
-    if backend == "onnx":
-        return is_onnx
-    if backend == "auto":
-        # auto 按后缀挑后端：两种格式都可能加载（缺 torch 时 .pt 会给出安装提示）
-        return True
-    return (not is_onnx) and row.profile == _role(settings)
-
-
-def _format_error(row: ModelInfo, settings: Settings) -> str | None:
-    """格式与当前后端不符时返回可照做的提示；相符返回 None。"""
-    is_onnx = row.path.lower().endswith(".onnx")
-    backend = str(settings.inference.backend or "").strip().lower()
-    if backend == "auto":
-        # auto 会按后缀自动匹配后端，不存在"格式不符"
-        return None
-    if is_onnx and backend != "onnx":
-        return (
-            "该权重是 ONNX 格式，需要把 inference.backend 设为 onnx 才能加载"
-            "（树莓派部署即如此；本机开发环境用 torch 时请选 .pt 权重）。"
-        )
-    if not is_onnx and backend == "onnx":
-        return (
-            "该权重是 torch（.pt）格式，当前 inference.backend=onnx 只能加载 .onnx；"
-            "请换成本端的 ONNX 权重。"
-        )
-    return None
-
+# 模型可见性/格式校验/切换流程在 services/model_switch.py，与 WebSocket select_model 共用。
 
 def _detector(request: Request):
     detector = getattr(request.app.state, "detector", None)
@@ -130,7 +93,7 @@ def list_models(
 
     # 只列本端能用的权重：主机上出现 .onnx 会让人点了才报错，
     # 树莓派上出现 .pt 同理 —— 过滤要在列表这一层做完。
-    available = [row for row in ranked(rows) if _visible_row(row, settings)]
+    available = [row for row in ranked(rows) if is_visible_row(row, settings)]
     # 推荐只在本场景内比较：跨场景的 mAP 不可比（叶片 8 类 vs 虫害 15 类），
     # 拿虫害模型去推荐"切到叶片"会把用户带离当前任务。
     active_scenario = knowledge.active_scenario()
@@ -163,99 +126,20 @@ async def select_model(
     _: User = Depends(get_current_user),
 ) -> ModelOut:
     row = db.get(ModelInfo, payload.id)
-    if row is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="模型不存在")
-    if not row.exists:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT, detail="该权重文件已不存在，请刷新模型列表"
-        )
-
     settings: Settings = request.app.state.settings
-    format_error = _format_error(row, settings)
-    if format_error is not None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=format_error)
-    if not _visible_row(row, settings):
-        role_zh = "主机端" if row.profile == "pc" else "树莓派端"
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"该权重属于{role_zh}，本端不提供。",
-        )
-
-    # 场景 = 类别名表 + 物种说明 + 告警规则这三份文件。
-    # 权重内嵌的类别名决定它属于哪个场景；切换模型时同步换掉这三份文件，
-    # 否则 15 类虫害模型会被套上 8 类叶片病的名字（id 0-7 全错）。
-    weight_path = settings.project_root / row.path
-    target = row.scenario or scenarios.scenario_for_weight(weight_path)
-    if target is None:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="识别不到该权重内嵌的类别名，无法判断它属于哪个场景（叶片病害/虫害）。",
-        )
-    previous = knowledge.active_scenario()
-    # 记下切换前的权重，写回 config 失败时要能退回去：否则进程里是新模型、
-    # 文件里是旧模型，下次重启就"莫名其妙变回旧模型"，排查成本极高。
     detector = _detector(request)
-    previous_rel = ""
     try:
-        current_path = detector.info().get("model_path") if detector.loaded else None
-        if current_path:
-            previous_rel = (
-                Path(current_path).resolve().relative_to(settings.project_root).as_posix()
-            )
-    except (ValueError, OSError):
-        previous_rel = ""
-    # 切换期间拦住新推理：先换标签再换权重会出现"旧权重 + 新标签"，
-    # 每个类别 id 都会对应错的虫名。门内完成加载、换标签、写回配置；
-    # 任何一步失败都恢复旧权重 + 旧标签后再放行。
-    detector.begin_model_switch()
-    loaded_new = False
-    try:
-        try:
-            # 加载权重是阻塞操作（读盘 + 预热前向），放线程池避免卡住事件循环
-            await to_thread.run_sync(detector.load, row.path)
-            loaded_new = True
-            scenarios.switch_profile(target)
-        except Exception as exc:  # noqa: BLE001 - 需要把失败原因原样告诉用户
-            try:
-                if previous and previous != target:
-                    scenarios.switch_profile(previous)
-                if loaded_new and previous_rel:
-                    await to_thread.run_sync(detector.load, previous_rel)
-            except Exception:  # noqa: BLE001 - 还原失败也不该盖住真正的错误
-                logger.exception("模型切换失败后还原 %s 失败", previous_rel or "旧模型")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"模型加载/场景切换失败：{exc}",
-            ) from exc
-
-        knowledge.seed_species(db)
-        try:
-            # 重启后仍用这个权重：default_model 写回当前进程加载的那份 config.yaml
-            scenarios.persist_default_model(settings.config_file, row.path)
-        except Exception as exc:  # noqa: BLE001 - 已加载成功，只是没记住
-            # 写不进去就把运行态退回旧权重，保证"进程里跑的"和"文件里记的"一致
-            try:
-                if previous and previous != target:
-                    scenarios.switch_profile(previous)
-                if previous_rel:
-                    await to_thread.run_sync(detector.load, previous_rel)
-            except Exception:  # noqa: BLE001 - 回退失败时至少保留下面的原始错误
-                logger.exception("写回配置失败后回退到 %s 失败", previous_rel or "旧模型")
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=(
-                    f"无法写回 {settings.config_file.name}（{exc}），"
-                    "已退回原来的模型；请检查文件权限后重试。"
-                ),
-            ) from exc
-    finally:
-        detector.end_model_switch()
+        check_selectable(row, settings)
+        # 与 WebSocket select_model 共用同一条流程（校验/门控/切场景/播种知识库/写回配置）
+        new_settings = await switch_to_model(
+            settings=settings, detector=detector, db=db, row=row
+        )
+    except ModelSwitchError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
     # 进程内的 settings 也要跟着改。registry.sync() 每次列模型都会按
     # settings.inference.default_model 重算 is_default，只写文件的话，
     # 切完模型下一次刷新列表，"默认"标记会跳回上一个模型。
-    request.app.state.settings = replace(
-        settings, inference=replace(settings.inference, default_model=row.path)
-    )
+    request.app.state.settings = new_settings
     return ModelOut.model_validate(row)
 
 

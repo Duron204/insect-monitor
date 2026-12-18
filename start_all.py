@@ -90,8 +90,24 @@ def inference_backend() -> str:
     return backend
 
 
+def _env_bool(name: str) -> bool | None:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return None
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _is_edge_mode() -> bool:
-    return os.environ.get("INSECT_EDGE_MODE", "").strip().lower() in {"1", "true", "yes", "on"}
+    """与后端 config.py 同一优先级：环境变量 > config.yaml 的 server.edge_mode > 默认 false。
+
+    只看环境变量的话，树莓派上按 config.pi.yaml 配了 edge_mode: true 却不带 --edge
+    启动时，会被当成中心端去检查 reportlab/segno 等边缘端不装的依赖，直接退出。
+    """
+    env = _env_bool("INSECT_EDGE_MODE")
+    if env is not None:
+        return env
+    section = config_data().get("server") or {}
+    return bool(section.get("edge_mode", False)) if isinstance(section, dict) else False
 
 
 def required_modules() -> tuple[str, ...]:
@@ -151,7 +167,8 @@ def relaunch_if_needed(argv: list[str]) -> None:
     """
     if "--edge" in argv:
         # 必须在依赖检查之前生效：后面所有判断都按边缘端（onnx）来解释。
-        os.environ.setdefault("INSECT_EDGE_MODE", "1")
+        # 直接赋值而不是 setdefault：环境里已有 INSECT_EDGE_MODE=0 时 --edge 也要生效。
+        os.environ["INSECT_EDGE_MODE"] = "1"
     if has_dependencies():
         return
 
@@ -311,8 +328,8 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
     if args.edge:
-        os.environ.setdefault("INSECT_EDGE_MODE", "1")
-    edge_mode = os.environ.get("INSECT_EDGE_MODE", "").strip().lower() in {"1", "true", "yes", "on"}
+        os.environ["INSECT_EDGE_MODE"] = "1"
+    edge_mode = _is_edge_mode()
 
     if not (BACKEND / "app" / "main.py").exists():
         print(f"[启动] 找不到 {BACKEND / 'app' / 'main.py'}，请在项目根目录运行本文件")
@@ -321,9 +338,9 @@ def main(argv: list[str]) -> int:
     # 单一构建产物 dist（中心/边缘共用，边缘端运行期按 __EDGE__ 收窄页面）；
     # 启动时就把缺件说清楚，免得起来以后只看到一个 404 的首页。
     dist_dir = ROOT / "vue-frontend" / "dist"
-    if not dist_dir.exists():
+    if not (dist_dir / "index.html").is_file():
         print(
-            f"[启动] 警告：找不到 {dist_dir.relative_to(ROOT)}，页面将无法访问；"
+            f"[启动] 警告：找不到 {dist_dir.relative_to(ROOT)}/index.html，页面将无法访问；"
             f"请先在 vue-frontend 下构建（npm run build）。"
         )
 
@@ -359,7 +376,10 @@ def main(argv: list[str]) -> int:
     if args.host in {"0.0.0.0", ""}:
         print(f"  局域网   : http://{lan_ip()}:{args.port}/   （树莓派填这个）")
     print(f"  接口文档 : http://{shown_host}:{args.port}/docs")
-    print("  浏览器打开后注册一个账号即可使用；按 Ctrl+C 停止")
+    if edge_mode:
+        print("  浏览器打开后会自动登录本机边缘账号（无需注册）；按 Ctrl+C 停止")
+    else:
+        print("  浏览器打开后注册一个账号即可使用；按 Ctrl+C 停止")
     print("=" * 58)
 
     if not args.no_browser:

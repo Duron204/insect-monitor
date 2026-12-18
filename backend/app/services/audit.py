@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 from datetime import datetime, timezone
 from typing import Any
 
@@ -26,6 +27,11 @@ from ..models import AuditLog, User, utcnow
 log = logging.getLogger("insect.audit")
 
 AUDIT_SCHEMA_VERSION = 1
+
+#: 进程内串行化「读上一条哈希 → 写入本条」：多个线程同时写审计时，
+#: 若各自读到同一个 prev 再各自插入，链会分叉、verify 报断链。
+#: 本应用是单进程部署（uvicorn 单 worker），一把进程锁足够；SQLite 本身也是单写者。
+_write_lock = threading.Lock()
 
 
 def _stamp(value: datetime) -> str:
@@ -87,37 +93,38 @@ def record(
     detail: Any = None,
 ) -> AuditLog:
     """追加一条审计记录（不 commit，调用方决定事务边界）。"""
-    prev = db.scalar(select(AuditLog.entry_hash).order_by(AuditLog.id.desc()).limit(1))
-    ts = utcnow()
-    name = actor_name if actor_name is not None else (getattr(actor, "username", None))
-    actor_id = getattr(actor, "id", None)
-    detail_text = None
-    if detail is not None:
-        detail_text = detail if isinstance(detail, str) else json.dumps(
-            detail, ensure_ascii=False, sort_keys=True, default=str
+    with _write_lock:
+        prev = db.scalar(select(AuditLog.entry_hash).order_by(AuditLog.id.desc()).limit(1))
+        ts = utcnow()
+        name = actor_name if actor_name is not None else (getattr(actor, "username", None))
+        actor_id = getattr(actor, "id", None)
+        detail_text = None
+        if detail is not None:
+            detail_text = detail if isinstance(detail, str) else json.dumps(
+                detail, ensure_ascii=False, sort_keys=True, default=str
+            )
+        canonical = _canonical(
+            prev_hash=prev,
+            ts=ts,
+            actor_id=actor_id,
+            actor_name=name,
+            action=action,
+            target=target,
+            detail=detail_text,
         )
-    canonical = _canonical(
-        prev_hash=prev,
-        ts=ts,
-        actor_id=actor_id,
-        actor_name=name,
-        action=action,
-        target=target,
-        detail=detail_text,
-    )
-    entry = AuditLog(
-        ts=ts,
-        actor_id=actor_id,
-        actor_name=name,
-        action=action,
-        target=target,
-        detail=detail_text,
-        prev_hash=prev,
-        entry_hash=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
-        entry_schema=AUDIT_SCHEMA_VERSION,
-    )
-    db.add(entry)
-    db.flush()
+        entry = AuditLog(
+            ts=ts,
+            actor_id=actor_id,
+            actor_name=name,
+            action=action,
+            target=target,
+            detail=detail_text,
+            prev_hash=prev,
+            entry_hash=hashlib.sha256(canonical.encode("utf-8")).hexdigest(),
+            entry_schema=AUDIT_SCHEMA_VERSION,
+        )
+        db.add(entry)
+        db.flush()
     return entry
 
 

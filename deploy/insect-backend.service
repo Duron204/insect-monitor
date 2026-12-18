@@ -54,8 +54,10 @@ Environment=PYTHONUNBUFFERED=1
 
 # 首次启动前补齐可写目录（repo 权限不对时这里会失败，日志里看得到）
 ExecStartPre=/bin/mkdir -p /opt/insect/backend/data /opt/insect/outputs /opt/insect/uploads
-# --edge：以边缘端模式启动（等价于 INSECT_EDGE_MODE=1，同时启动时的
-#         前端目录检查会去看 dist-edge）；--no-browser：服务器没有图形界面
+# --edge：以边缘端模式启动（等价于 INSECT_EDGE_MODE=1，同时启动时会检查
+#         vue-frontend/dist/index.html）；--no-browser：服务器没有图形界面。
+# 手工安装时若项目不在 /opt/insect 或运行用户不是 pi，需同步改下面 5 项：
+#   User= / Group= / WorkingDirectory= / ExecStartPre= / ExecStart=
 ExecStart=/opt/insect/.venv/bin/python start_all.py --no-browser --port 8000 --edge
 
 Restart=always

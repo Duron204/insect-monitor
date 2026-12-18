@@ -209,8 +209,8 @@ else
     else
         warn "libatlas-base-dev 装不上（Bookworm 起 Debian 已移除该包，属正常）；不影响运行。"
     fi
-    # 现场巡检脚本用 curl；缺了也能跑，但装上更方便
-    apt-get install -y --no-install-recommends curl || warn "curl 安装失败，field-soak.sh 需要它，可稍后手动装"
+    # curl：排查/自检时会用到；缺了也能跑，但装上更方便
+    apt-get install -y --no-install-recommends curl || warn "curl 安装失败，可稍后手动执行 apt install curl"
 fi
 
 # ---------------------------------------------------------------- 2. 摄像头权限
@@ -254,8 +254,11 @@ fi
 # ---------------------------------------------------------------- 4. config.yaml
 if [ -f "$CONFIG_TARGET" ] && [ "$FORCE_CONFIG" -ne 1 ]; then
     # 升级场景：现场 config.yaml 里可能已经绑了 center_url、调过摄像头/阈值，
-    # 直接覆盖会让盒子失联且没有明显报错。默认只在原文件上改参数。
-    log "检测到现有 $CONFIG_TARGET，保留现场配置（需要重置请加 --force-config）"
+    # 直接覆盖会让盒子失联且没有明显报错。默认保留原文件，但改之前先备份一份。
+    log "检测到现有 $CONFIG_TARGET，保留现场配置并先备份（需要重置请加 --force-config）"
+    CONFIG_BACKUP="$CONFIG_TARGET.bak.$(date +%Y%m%d-%H%M%S)"
+    cp -p "$CONFIG_TARGET" "$CONFIG_BACKUP"
+    log "已备份现有 config.yaml → $CONFIG_BACKUP"
 elif [ -f "$CONFIG_TARGET" ]; then
     CONFIG_BACKUP="$CONFIG_TARGET.bak.$(date +%Y%m%d-%H%M%S)"
     cp -p "$CONFIG_TARGET" "$CONFIG_BACKUP"
@@ -301,11 +304,12 @@ fi
 # ---------------------------------------------------------------- 6. 目录与权限
 log "准备运行期目录并修正权限……"
 mkdir -p "$REPO_DIR/backend/data" "$REPO_DIR/outputs" "$REPO_DIR/uploads"
-chown -R "$SERVICE_USER:$SERVICE_GROUP" \
-    "$REPO_DIR/backend/data" "$REPO_DIR/outputs" "$REPO_DIR/uploads"
-# config.yaml 保持只读即可（服务只读它）；.jwt_secret/agent.json 落在 backend/data 下
+# 整个部署目录归运行用户所有：网页「模型管理」切模型要写回 config.yaml、
+# 上传模型要写入 weights/（都是同目录临时文件 + rename，需要目录写权限）。
+# 只 chown 运行期子目录的话，项目目录若由 root 解压，切模型会直接 400。
+chown -R "$SERVICE_USER:$SERVICE_GROUP" "$REPO_DIR"
 chmod 0644 "$CONFIG_TARGET"
-# 项目根可读可执行即可（运行用户需要能读代码、权重与前端）
+# 项目根可读可执行（属主可写）
 chmod 0755 "$REPO_DIR"
 
 # ---------------------------------------------------------------- 7. systemd unit

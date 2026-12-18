@@ -32,7 +32,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
 
 from . import __version__
-from .config import Settings, load_settings
+from .config import Settings, harden_permissions, load_settings
 from .db import add_missing_columns, apply_migrations, create_all, init_engine, session_factory
 from .media_guard import TaskMediaGuard
 from .routers import alerts as alerts_router
@@ -385,6 +385,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 建库（幂等）。URL 已解析为绝对路径，不受启动目录影响。
     init_engine(settings.resolved_database_url)
     create_all()
+    # 数据库里有账号口令哈希与设备令牌哈希：POSIX 下收成仅属主可读写
+    if settings.sqlite_path is not None:
+        harden_permissions(settings.sqlite_path)
     # 给**已经存在**的库补上模型里新加的可空列。缺列会让整行查询报
     # `no such column`，设备列表整个 500 —— 而这套系统是靠"拷文件夹 + 重启"
     # 部署的，不能指望有人先跑迁移脚本。见 db.add_missing_columns 的说明。
@@ -778,8 +781,6 @@ def _mount_frontend(app: FastAPI, settings: Settings, dist: Path | None) -> None
     async def spa_fallback(full_path: str, request: Request):  # noqa: ARG001
         if full_path.startswith(_API_PREFIXES):
             raise HTTPException(status_code=404, detail=f"接口不存在：/{full_path}")
-        if full_path == "verify" or full_path.startswith("verify/"):
-            raise HTTPException(status_code=404, detail="页面不存在")
         # 空路径（即 `/`）在这里也回首页：与上面显式的 `/` 路由互为兜底，
         # 免得将来路由匹配规则一变，首页又悄悄变成 404。
         candidate = _within(dist_root, full_path) if full_path else dist_root / "index.html"

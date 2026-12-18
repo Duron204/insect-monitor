@@ -130,8 +130,11 @@ export const useUserStore = defineStore('user', () => {
 
   async function updatePassword(oldPassword: string, newPassword: string): Promise<string> {
     const response = await changePasswordApi(oldPassword, newPassword)
+    // 改密会吊销旧令牌：后端同时回一枚新令牌，当前页面换上它继续用
+    token.value = response.access_token
+    setToken(response.access_token)
     mustResetPassword.value = false
-    if (user.value) persistUser({ ...user.value, must_reset_password: false })
+    persistUser(response.user)
     return response.message
   }
 

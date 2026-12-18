@@ -17,7 +17,7 @@ ARM 上装 CUDA 版几乎不可行。ONNX Runtime 在 aarch64 有官方 wheel，
 - 类别通道在 box 通道之后：输出形如 (1, 4+nc, 8400)
 - NMS 按类别分别做（agnostic=False），与 ultralytics 默认一致
 
-对齐结论由 `tests/test_onnx_backend.py` 与 torch 后端实测比对得出，
+对齐方式以 ultralytics 的预处理/后处理为准（同参数下与 torch 后端结果一致），
 不靠"看起来对"。
 
 注意：onnxruntime 采用**惰性导入** —— 主环境（跑 torch）不装它也能 import 本模块，

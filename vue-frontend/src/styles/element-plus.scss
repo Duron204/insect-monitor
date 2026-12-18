@@ -1,18 +1,17 @@
 /**
- * Element Plus 深色/浅色覆盖
+ * Element Plus 主题变量映射（单一浅色主题）
  * 原则：只覆盖 Element Plus 自己的 CSS 变量，不在组件里堆 !important。
  * 变量名参考 element-plus/theme-chalk/src/common/var.scss
  */
 
-:root,
-[data-theme='dark'] {
+:root {
   /* 主色 */
   --el-color-primary: var(--ip-primary);
-  --el-color-primary-light-3: #38ac6b;
-  --el-color-primary-light-5: #46bd79;
-  --el-color-primary-light-7: #1d3227;
-  --el-color-primary-light-8: #1a2b22;
-  --el-color-primary-light-9: #17241d;
+  --el-color-primary-light-3: color-mix(in srgb, var(--ip-primary) 70%, #fff);
+  --el-color-primary-light-5: color-mix(in srgb, var(--ip-primary) 50%, #fff);
+  --el-color-primary-light-7: color-mix(in srgb, var(--ip-primary) 30%, #fff);
+  --el-color-primary-light-8: color-mix(in srgb, var(--ip-primary) 20%, #fff);
+  --el-color-primary-light-9: color-mix(in srgb, var(--ip-primary) 10%, #fff);
   --el-color-primary-dark-2: var(--ip-primary-active);
 
   --el-color-success: var(--ip-ok);
@@ -87,11 +86,6 @@
   --el-table-row-height: 52px;
 }
 
-[data-theme='light'] {
-  --el-color-primary-light-7: #cfe6d8;
-  --el-color-primary-light-8: #deeee4;
-  --el-color-primary-light-9: #eef6f1;
-}
 
 /* ---- 表格：关闭斑马纹，行 hover 淡绿，选中行左侧 3px 绿色指示 ---- */
 .el-table {
@@ -150,7 +144,7 @@
   font-weight: 600;
 }
 
-/* ---- 输入类控件在深色下不要纯白底 ---- */
+/* ---- 输入类控件统一用面板底色 ---- */
 .el-input__wrapper,
 .el-textarea__inner,
 .el-select__wrapper {

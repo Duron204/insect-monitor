@@ -82,3 +82,32 @@ def test_authenticated_empty_stats_and_tasks(client: TestClient) -> None:
 def test_edge_login_disabled_on_center(client: TestClient) -> None:
     r = client.post("/api/auth/edge")
     assert r.status_code == 404
+
+
+def test_change_password_revokes_old_tokens_and_returns_new(client: TestClient) -> None:
+    token = _register_and_login(client)
+    old_headers = {"Authorization": f"Bearer {token}"}
+    r = client.post(
+        "/api/auth/password",
+        json={"old_password": "secret123", "new_password": "newpass456"},
+        headers=old_headers,
+    )
+    assert r.status_code == 200, r.text
+    new_token = r.json()["access_token"]
+    assert new_token and new_token != token
+
+    # 旧令牌立即失效，响应里的新令牌可用
+    assert client.get("/api/auth/me", headers=old_headers).status_code == 401
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": f"Bearer {new_token}"}).status_code
+        == 200
+    )
+    # 旧密码不能再登录，新密码可以
+    assert (
+        client.post("/api/auth/login", json={"username": "alice", "password": "secret123"}).status_code
+        == 401
+    )
+    assert (
+        client.post("/api/auth/login", json={"username": "alice", "password": "newpass456"}).status_code
+        == 200
+    )

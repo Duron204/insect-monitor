@@ -94,9 +94,12 @@ def _discard_upload(path: Path) -> None:
 
 def _save_single_media(directory: Path, image: Any, detections: list[Any]) -> None:
     """落盘原图与烧框图。cv2 编解码是纯 CPU（Pi 上一帧上百毫秒），
-    只允许在线程池里调用。"""
-    save_image(directory / "original.jpg", image)
-    save_image(directory / "annotated.jpg", draw_detections(image, detections))
+    只允许在线程池里调用。任一文件写失败（盘满/目录不可写）直接抛错。"""
+    saved = save_image(directory / "original.jpg", image) and save_image(
+        directory / "annotated.jpg", draw_detections(image, detections)
+    )
+    if not saved:
+        raise OSError("保存检测产物失败（磁盘空间不足或输出目录不可写）")
 
 
 def _process_batch_image(
@@ -122,8 +125,11 @@ def _process_batch_image(
 
     result = detector.infer(image, use_conf, use_iou)
     detections = result.detections
-    save_image(directory / f"{stem}_orig.jpg", image)
-    save_image(directory / f"{stem}_anno.jpg", draw_detections(image, detections))
+    saved = save_image(directory / f"{stem}_orig.jpg", image) and save_image(
+        directory / f"{stem}_anno.jpg", draw_detections(image, detections)
+    )
+    if not saved:
+        raise OSError("保存检测产物失败（磁盘空间不足或输出目录不可写）")
 
     forwarded = False
     if agent is not None:
@@ -164,6 +170,25 @@ def _new_task(
     return task
 
 
+def _mark_task_failed(db: Session, task_id: int, error: str) -> None:
+    """把卡在 RUNNING 的任务落成 FAILED（失败路径专用，自身出错只记日志）。
+
+    以前单图/批量检测中途抛异常（模型未加载、盘满、写库失败）时，任务行会一直停在
+    running，界面进度条永远转圈，直到下次重启才被 reset_stale_tasks 收走。
+    """
+    try:
+        db.rollback()
+        row = db.get(Task, task_id)
+        if row is not None and row.status not in (TaskStatus.DONE, TaskStatus.FAILED):
+            row.status = TaskStatus.FAILED
+            row.error = error[:500]
+            row.finished_at = utcnow()
+            db.commit()
+    except Exception:  # noqa: BLE001 - 兜底失败不能盖住原始异常
+        logger.exception("标记任务 %s 失败时出错", task_id)
+        db.rollback()
+
+
 # ---------------------------------------------------------------- 单图
 @router.post("/image", response_model=ImageDetectionOut)
 async def detect_image(
@@ -199,76 +224,84 @@ async def detect_image(
     )
 
     started = time.perf_counter()
-    result = await to_thread.run_sync(lambda: detector.infer(image, use_conf, use_iou))
-    detections = result.detections
+    try:
+        result = await to_thread.run_sync(lambda: detector.infer(image, use_conf, use_iou))
+        detections = result.detections
 
-    directory = task_dir(settings, task.id)
-    # 原图 + 烧框图两次 cv2 编码落盘，同样只在线程池里做
-    await to_thread.run_sync(_save_single_media, directory, image, detections)
+        directory = task_dir(settings, task.id)
+        # 原图 + 烧框图两次 cv2 编码落盘，同样只在线程池里做
+        await to_thread.run_sync(_save_single_media, directory, image, detections)
 
-    for det in detections:
-        db.add(DetectionRow(**detection_to_row_kwargs(det, task.id, 1)))
+        for det in detections:
+            db.add(DetectionRow(**detection_to_row_kwargs(det, task.id, 1)))
 
-    counts = count_by_class(detections)
-    height, width = image.shape[:2]
-    coverage_value, coverage_level = coverage_metrics(detections, width, height)
+        counts = count_by_class(detections)
+        height, width = image.shape[:2]
+        coverage_value, coverage_level = coverage_metrics(detections, width, height)
 
-    task.status = TaskStatus.DONE
-    task.frame_count = 1
-    task.total_objects = len(detections)
-    # 单张图像内每个框都是独立个体，去重数即框数
-    task.unique_objects = len(detections)
-    task.counts_json = dump_counts(counts)
-    task.duration_ms = int((time.perf_counter() - started) * 1000)
-    task.result_image_path = url_for_output(task.id, "annotated.jpg")
-    task.finished_at = utcnow()
-    db.commit()
-    # 与设备上报路径保持一致：任务完成后评估一次告警规则
-    evaluate_task(db, task)
+        task.status = TaskStatus.DONE
+        task.frame_count = 1
+        task.total_objects = len(detections)
+        # 单张图像内每个框都是独立个体，去重数即框数
+        task.unique_objects = len(detections)
+        task.counts_json = dump_counts(counts)
+        task.duration_ms = int((time.perf_counter() - started) * 1000)
+        task.result_image_path = url_for_output(task.id, "annotated.jpg")
+        task.finished_at = utcnow()
+        db.commit()
+        # 与设备上报路径保持一致：任务完成后评估一次告警规则
+        evaluate_task(db, task)
 
-    # 统一链路：Pi 上的网页上传也走设备上报队列，让中心看到同一条结果。
-    # 中心机 agent.enabled=false，report_web_upload 会直接返回 False。
-    forwarded = False
-    agent = getattr(request.app.state, "agent", None)
-    if agent is not None:
-        # report_web_upload 里要整帧 JPEG 编码 + base64（同步、重），丢线程池；
-        # 此时 DB 事务已 commit，线程里不碰 Session。
-        forwarded = await to_thread.run_sync(
-            partial(
-                agent.report_web_upload,
-                image,
-                detections,
-                source_name=f"树莓派网页上传（{file.filename or 'image'}）",
-                inference_ms=result.inference_ms,
-                conf=use_conf,
-                iou=use_iou,
+        # 统一链路：Pi 上的网页上传也走设备上报队列，让中心看到同一条结果。
+        # 中心机 agent.enabled=false，report_web_upload 会直接返回 False。
+        forwarded = False
+        agent = getattr(request.app.state, "agent", None)
+        if agent is not None:
+            # report_web_upload 里要整帧 JPEG 编码 + base64（同步、重），丢线程池；
+            # 此时 DB 事务已 commit，线程里不碰 Session。
+            forwarded = await to_thread.run_sync(
+                partial(
+                    agent.report_web_upload,
+                    image,
+                    detections,
+                    source_name=f"树莓派网页上传（{file.filename or 'image'}）",
+                    inference_ms=result.inference_ms,
+                    conf=use_conf,
+                    iou=use_iou,
+                )
             )
-        )
 
-    # 库里的 `result_image_path` 仍是裸地址（见 storage.py），只有**回给浏览器**的
-    # 地址才带票据 —— 这是上传后立刻回显的那两张图，漏签就是破图。
-    return ImageDetectionOut(
-        task_id=task.id,
-        image_url=sign_task_media(
-            url_for_output(task.id, "original.jpg"),
-            task_id=task.id, user_id=user.id, settings=settings,
-        ),
-        annotated_url=sign_task_media(
-            url_for_output(task.id, "annotated.jpg"),
-            task_id=task.id, user_id=user.id, settings=settings,
-        ),
-        width=width,
-        height=height,
-        detections=[DetectionOut(**det.to_dict()) for det in detections],
-        counts=counts,
-        frame_total=len(detections),
-        unique_objects=len(detections),
-        inference_ms=round(result.inference_ms, 2),
-        quality=result.quality,
-        coverage=coverage_value,
-        coverage_level=coverage_level,
-        forwarded=forwarded,
-    )
+        # 库里的 `result_image_path` 仍是裸地址（见 storage.py），只有**回给浏览器**的
+        # 地址才带票据 —— 这是上传后立刻回显的那两张图，漏签就是破图。
+        return ImageDetectionOut(
+            task_id=task.id,
+            image_url=sign_task_media(
+                url_for_output(task.id, "original.jpg"),
+                task_id=task.id, user_id=user.id, settings=settings,
+            ),
+            annotated_url=sign_task_media(
+                url_for_output(task.id, "annotated.jpg"),
+                task_id=task.id, user_id=user.id, settings=settings,
+            ),
+            width=width,
+            height=height,
+            detections=[DetectionOut(**det.to_dict()) for det in detections],
+            counts=counts,
+            frame_total=len(detections),
+            unique_objects=len(detections),
+            inference_ms=round(result.inference_ms, 2),
+            quality=result.quality,
+            coverage=coverage_value,
+            coverage_level=coverage_level,
+            forwarded=forwarded,
+        )
+    except HTTPException:
+        _mark_task_failed(db, task.id, "单图检测请求被中断")
+        raise
+    except Exception as exc:  # noqa: BLE001 - 失败也要把任务落成 FAILED，不能卡在 RUNNING
+        logger.exception("单图检测失败：task=%s", task.id)
+        _mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")
+        raise HTTPException(status_code=500, detail=f"检测失败：{exc}") from exc
 
 
 # ---------------------------------------------------------------- 批量（文件夹）
@@ -377,17 +410,22 @@ async def detect_batch(
         items.append(entry)
 
     elapsed_ms = int((time.perf_counter() - started) * 1000)
-    task.frame_count = len(files)
-    task.total_objects = total_objects
-    task.unique_objects = total_objects  # 每张图独立，不做跨图跟踪
-    task.counts_json = dump_counts(aggregate)
-    task.duration_ms = elapsed_ms
-    task.finished_at = utcnow()
-    task.status = TaskStatus.DONE if succeeded else TaskStatus.FAILED
-    if failed:
-        task.error = f"{failed} 个文件处理失败"
-    db.commit()
-    evaluate_task(db, task)
+    try:
+        task.frame_count = len(files)
+        task.total_objects = total_objects
+        task.unique_objects = total_objects  # 每张图独立，不做跨图跟踪
+        task.counts_json = dump_counts(aggregate)
+        task.duration_ms = elapsed_ms
+        task.finished_at = utcnow()
+        task.status = TaskStatus.DONE if succeeded else TaskStatus.FAILED
+        if failed:
+            task.error = f"{failed} 个文件处理失败"
+        db.commit()
+        evaluate_task(db, task)
+    except Exception as exc:  # noqa: BLE001 - 落库失败也要把任务标成 FAILED
+        logger.exception("批量检测落库失败：task=%s", task.id)
+        _mark_task_failed(db, task.id, f"{type(exc).__name__}: {exc}")
+        raise HTTPException(status_code=500, detail=f"批量检测收尾失败：{exc}") from exc
 
     return BatchDetectionOut(
         task_id=task.id,

@@ -30,6 +30,15 @@ export interface MessageResponse {
   message: string
 }
 
+/** 改密码的响应：旧令牌被吊销，同时回一枚新令牌让当前页面不掉线 */
+export interface PasswordChangeResponse {
+  message: string
+  access_token: string
+  token_type: string
+  expires_in: number
+  user: UserOut
+}
+
 export interface AvatarResponse {
   avatar_path: string
 }
@@ -75,7 +84,7 @@ export interface HealthOut {
  * 运行后端这台主机（现场＝树莓派）的健康指标。
  *
  * **`null` 表示「没测到」，不是 0** —— 这是后端契约里最要紧的一条
- * （口径来自 deploy/field-soak.sh：空值代表没测到）。温度/降频/重启次数
+ * （空值代表没测到）。温度/降频/重启次数
  * 只在树莓派上拿得到，开发机上全是 null，界面必须显示「未测到」，
  * 绝不能把 null 渲染成 0，否则会把一个测不到指标的盒子误判为健康。
  */
@@ -88,7 +97,7 @@ export interface HostStatusOut {
 
   /** CPU 温度（℃）；null = 没有 vcgencmd */
   cpu_temp_c: number | null
-  /** get_throttled 原始值，如 "0x0"（与 field-soak 的 throttled 列逐字一致） */
+  /** get_throttled 原始值，如 "0x0"（与现场巡检 CSV 的 throttled 列逐字一致） */
   throttled: string | null
   /** 派生：true=正常(0x0)，false=有欠压/降频，null=没测到 */
   throttled_ok: boolean | null
@@ -108,46 +117,6 @@ export interface HostStatusOut {
   restarts: number | null
 
   sampled_at: string | null
-}
-
-/* ---------------------------- 边缘代理（树莓派 → 中心） ---------------------------- */
-
-/**
- * 运行后端的这台机器上的边缘代理状态（`GET /api/system/agent`）。
- *
- * 只有配置成盒子的机器（`agent.enabled=true`）才有意义；开发机/中心机上
- * `enabled=false` 不是错误，设置页据此把「实时识别」整块隐藏。
- */
-export interface AgentStatusOut {
-  enabled: boolean
-  running: boolean
-  center_url: string
-  /** 稳定硬件标识（Pi 的 Serial）；重新配对靠它认出"还是同一台" */
-  hardware_id: string
-  name: string
-  device_id: number | null
-  /** 有令牌即为已配对（后端派生，不落库） */
-  paired: boolean
-  /** 推流 WebSocket 当前活着（后端派生，不落库） */
-  streaming: boolean
-  /** 配置里是否允许推流（`agent.stream_enabled`） */
-  stream_enabled: boolean
-  /** 是否在推流画面上本机推理并画框（落盘偏好，默认 false） */
-  /** 还没绑上时才有值；绑上后为空串 */
-  pairing_code: string
-  capture_interval_min: number
-  seq: number
-  frames_sent: number
-  skipped_frames: number
-  captures: number
-  uploads: number
-  pending_uploads: number
-  /** `null` = 还没上报过，不是失败 */
-  last_upload_at: string | null
-  /** 最近一次错误（中文）；`null` = 没出过错 */
-  last_error: string | null
-  last_error_at: string | null
-  uptime_s: number | null
 }
 
 /* ---------------------------- 本机摄像头（树莓派直连） ---------------------------- */

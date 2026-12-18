@@ -2,7 +2,7 @@
 
 ![项目预览](docs/docimg/hero.png)
 
-**一台树莓派，看住一片田。** 树莓派 5 在田间定时拍照，YOLO11s 在本地识别 15 类害虫，把结果与照片上报到中心端；中心端负责任务、告警、统计、报告与设备管理。可选 LoRa 470MHz 兜底链路与温湿度采集（设备到货后启用）。
+**一台树莓派，看住一片田。** 树莓派 5 在田间定时拍照，YOLO11s 在本地识别 15 类害虫，把结果与照片上报到中心端；中心端负责任务、告警、统计、报告与设备管理。可选温湿度采集与 LoRa 470MHz 接收端接口（默认关闭，设备到货后启用；LoRa 设备侧编解码/发送端不在本仓库）。
 
 - 定位：面向小农户的低成本、弱网/断网可用的虫情监测**开源工程参考**；不是 SaaS、不做植保决策。
 - 形态：中心端单机部署（FastAPI + SQLite + Vue 3），树莓派边缘端同一套代码用 `--edge` 启动。
@@ -64,10 +64,13 @@ python start_all.py
 
 ```bash
 cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
-cd .. && python start_all.py --edge   # 只托管精简页面，模型/设备管理入口自动隐藏
 ```
 
-`setup-pi.sh` 默认**保留现场 `config.yaml`**，只备份并就地改 `center_url`/`agent.name`；确需用 `deploy/config.pi.yaml` 重置才加 `--force-config`。装完可运行 `python3 scripts/pi_preflight.py` 做上机自检。
+脚本会装好 `.venv` 依赖、写入并**自动启动** systemd 服务 `insect-backend`，浏览器打开 `http://<Pi 的 IP>:8000` 会自动登录本机边缘账号。查看状态：`systemctl status insect-backend` / `journalctl -u insect-backend -f`。
+
+`setup-pi.sh` 默认**保留现场 `config.yaml`**（修改前先备份为 `config.yaml.bak.<时间戳>`），只就地改 `center_url`/`agent.name`；确需用 `deploy/config.pi.yaml` 重置才加 `--force-config`。装完用 venv 里的解释器做上机自检：`./.venv/bin/python scripts/pi_preflight.py`（系统 python 缺依赖，会误报）。
+
+- 想手工前台运行（例如调试）：先 `sudo systemctl stop insect-backend`，再 `./.venv/bin/python start_all.py --edge`。
 
 边缘模式由后端 `edge_mode`（或 `INSECT_EDGE_MODE=1`）决定：前端只有一份构建产物，`/__role.js` 注入 `window.__EDGE__` 后运行期收窄页面集合。
 
@@ -94,7 +97,7 @@ cd .. && python start_all.py --edge   # 只托管精简页面，模型/设备管
 | `database` | `url` | 默认 `sqlite:///./backend/data/app.db`，WAL 模式 |
 | `storage` | `uploads_dir` / `outputs_dir` / `retention_days` | 产物留存与清理（启动清理默认关闭） |
 | `security` / `agent` | JWT、设备配对、Ed25519 | 设备令牌与登出失效（`tv`） |
-| `lora` / `environment` | 串口、频率、传感器 | 默认关闭；设备到货后开启 |
+| `lora` / `environment` | `enabled` / `token`、传感器与采样间隔 | 默认关闭；LoRa 仅接收端（`enabled: true` 且 `token` 非空才接收投递）；环境传感器支持 `mock` / `sht31` |
 
 ## 4. 技术栈
 
@@ -105,13 +108,13 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 - 没有区块链、没有任务存证/对外验真；只保留内部审计哈希链，供管理员查操作记录。
 - 识别只覆盖训练过的类；闭集模型会把未知虫种归到最像的一类并标 `uncertain`，不保证分类正确。
 - 遮挡、粘连时计数会偏少，系统只提示质量，不硬修图。
-- LoRa/温湿度在设备到货前默认关闭，接口已就绪。
+- LoRa 仅保留接收端接口（`POST /api/lora/detection` 需 `lora.enabled=true` 且带 `X-LoRa-Token`；`GET /api/lora/link` 需登录），设备侧编解码/发送端不在本仓库；温湿度默认关闭（支持 `mock` / `sht31`，BME280 尚未实现）。
 
 ## 6. 发布与部署
 
 - 打离线包：`python scripts/pack_release.py` → `release/insect-monitor-<日期>.zip`（含 `dist`、权重与启动脚本；自动排除 `.venv`、`node_modules`、`datasets`、`outputs`、`backend/data` 等）。
 - 发到 GitHub Releases 时一并上传：`insect-monitor-<日期>.zip`，以及可选的 `weights-<日期>.zip`（仅 `weights/` 目录，供源码用户下载）。
-- 发版前先跑：`python -m pytest -q tests`。
+- 发版前先跑：`python -m pytest -q tests` 与 `ruff check --select E4,E7,E9,F backend/app scripts tests start_all.py`。
 
 ## 7. 文档
 

@@ -2,8 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { getToken } from '@/api/client'
 import { useUserStore } from '@/stores/user'
 import { health } from '@/api/system'
-// 构建期被 alias 成 routes.edge.ts 或 routes.center.ts（见 vite.config.ts）：
-// 只把当前角色的那张表拉进包，另一端页面连 chunk 都不会生成。
+// 按运行期角色（window.__EDGE__，见 @/role）选出主机端或边缘端的路由表。
+// 单一构建产物：两张表都在同一个包里，由 IS_EDGE 在运行期二选一。
 import { activeRoutes } from '@/router/routes.active'
 // 手机端 /m 页面组：与桌面端同一张路由表、同一套 API，只是视图更窄。
 // 放在 activeRoutes 之前注册，路径互不重叠，桌面端行为不变。

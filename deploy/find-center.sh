@@ -158,7 +158,10 @@ need_root() { [ "$(id -u)" = 0 ] || die "要改 systemd unit 并重启服务，�
 
 need_root
 
-esc_url="${URL//&/\\&}"
+# 写进 sed 替换串（分隔符 |）：依次转义 \、&、|，顺序不能换
+esc_url="${URL//\\/\\\\}"
+esc_url="${esc_url//&/\\&}"
+esc_url="${esc_url//|/\\|}"
 if grep -q '^  center_url:' "$CONFIG"; then
   cp -a "$CONFIG" "$CONFIG.bak.$(date +%Y%m%d%H%M%S)"
   sed -i "s|^  center_url: .*|  center_url: ${esc_url}   # 由 find-center.sh 自动写入|" "$CONFIG"
@@ -168,8 +171,16 @@ else
 fi
 
 if [ -f "$UNIT" ]; then
-  sed -i "s|^Environment=INSECT_AGENT_CENTER_URL=.*|Environment=INSECT_AGENT_CENTER_URL=${esc_url}|" "$UNIT"
-  log "已更新 $UNIT 的 INSECT_AGENT_CENTER_URL"
+  if grep -q '^Environment=INSECT_AGENT_CENTER_URL=' "$UNIT"; then
+    sed -i "s|^Environment=INSECT_AGENT_CENTER_URL=.*|Environment=INSECT_AGENT_CENTER_URL=${esc_url}|" "$UNIT"
+    log "已更新 $UNIT 的 INSECT_AGENT_CENTER_URL"
+  elif grep -q '^#Environment=INSECT_AGENT_CENTER_URL=' "$UNIT"; then
+    # setup-pi.sh 在 config.yaml 里没有有效地址时会把这一行注释掉：这里把它重新启用
+    sed -i "s|^#Environment=INSECT_AGENT_CENTER_URL=.*|Environment=INSECT_AGENT_CENTER_URL=${esc_url}|" "$UNIT"
+    log "已启用并设置 $UNIT 的 INSECT_AGENT_CENTER_URL"
+  else
+    warn "$UNIT 里找不到 INSECT_AGENT_CENTER_URL 行，未写入；请手工检查该 unit"
+  fi
   systemctl daemon-reload
 else
   warn "没找到 $UNIT（还没跑 setup-pi.sh？），只改了 config.yaml"

@@ -18,6 +18,8 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from .storage import ensure_disk_space
+
 # 与前端 CJK 字体无关的绘制配色（BGR）：按类别 id 取模，保证同类同色
 _PALETTE: tuple[tuple[int, int, int], ...] = (
     (95, 219, 61),    # 绿
@@ -32,7 +34,7 @@ _PALETTE: tuple[tuple[int, int, int], ...] = (
 
 
 def save_image(path: str | Path, image: np.ndarray, quality: int = 92) -> bool:
-    """保存图像，支持中文路径。"""
+    """保存图像，支持中文路径。写盘前检查磁盘余量；任何失败返回 False（调用方必须检查）。"""
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     suffix = target.suffix.lower() or ".jpg"
@@ -45,6 +47,7 @@ def save_image(path: str | Path, image: np.ndarray, quality: int = 92) -> bool:
     if not ok:
         return False
     try:
+        ensure_disk_space(target, len(buffer))
         buffer.tofile(str(target))
     except OSError:
         return False

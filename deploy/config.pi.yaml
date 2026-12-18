@@ -8,10 +8,12 @@
 #
 # 优先级：环境变量 > config.yaml > 代码内默认值；改完必须重启后端才生效。
 #
-# 与中心端（仓库根 config.yaml）的差别只有三处：
+# 与中心端（仓库根 config.yaml）的主要差别：
 #   * inference.backend = onnx  —— Pi 上不装 torch/ultralytics（省几 GB，且 ARM 装不了 CUDA 版）
+#   * inference.device  = cpu、preload = true —— 不做 GPU 探测
 #   * server.edge_mode  = true  —— 精简界面 + /api/auth/edge 免登录
 #   * agent.enabled     = true  —— 主动外拨中心：配对、推流、上报
+#   * 其余（安全/环境/LoRa 等）以本文件实际内容为准；本文件不写 security/lora/environment 段时走代码默认值
 #
 # 占位符：下面出现的 192.168.1.10 只是**示例**，必须换成中心机在局域网里的
 # 真实地址；setup-pi.sh 的 --center-url 会同时改本文件的 agent.center_url
@@ -45,7 +47,7 @@ inference:
   device: cpu              # Pi 没有 CUDA；显式写 cpu，省掉 GPU 探测
   preload: true            # 启动即预加载模型；失败只告警，服务照常起来
   conf: 0.25
-  conf_gray: 0.45          # 灰度/低饱和图的置信度阈值（比彩色低，避免漏检）
+  conf_gray: 0.45          # 置信度灰区下限：score 低于它标记为存疑（与图像是否彩色无关），介于 conf 与 0.6 之间
   iou: 0.5
   imgsz: 640               # 与权重导出时的输入尺寸一致，别改
   max_det: 300

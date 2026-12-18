@@ -112,7 +112,7 @@ function flattenDetail(detail: unknown): string | null {
  */
 const BACKEND_UNREACHABLE_HINT =
   '无法连接后端服务。请确认已运行 start_all.py，且 8000 端口未被占用；' +
-  '若使用单端口模式，请先运行 build_frontend.bat 再只启动后端。'
+  '若使用单端口模式，请确认已在 vue-frontend 下执行 npm run build 生成 dist。'
 
 function isGatewayStatus(status: number | null): boolean {
   return status === 502 || status === 503 || status === 504

@@ -85,7 +85,6 @@ class UserCreate(BaseModel):
     username: str = Field(min_length=1, max_length=64)
     # 注册时限制最少 6 位；登录接口不限制（老账号可能有短口令）
     password: str = Field(min_length=6, max_length=128)
-    avatar_path: str | None = Field(default=None, max_length=512)
 
 
 class UserLogin(BaseModel):
@@ -113,6 +112,16 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int                  # 秒
+    user: UserOut
+
+
+class PasswordChangeOut(BaseModel):
+    """改口令的响应：口令变更会吊销旧令牌，同时回一枚新令牌让当前页面不掉线。"""
+
+    message: str = "密码已更新"
+    access_token: str
+    token_type: str = "bearer"
+    expires_in: int
     user: UserOut
 
 
@@ -386,12 +395,12 @@ class LocalCameraCaptureOut(BaseModel):
 class HostStatusOut(ORMModel):
     """运行后端的这台主机的健康指标（现场＝树莓派）。
 
-    字段口径照抄 `deploy/field-soak.sh` 的现场巡检 CSV，便于两边对照。
+    字段口径与现场巡检 CSV 保持一致，便于两边对照。
 
     **契约里最要紧的一条**：`| None` 表示**没测到**，不是 0。
     温度/降频/重启次数只在树莓派上拿得到，在开发机上全是 `None`。
     前端必须显示"未测到"，绝不能把 0 当成"正常"—— 否则现场会把一个
-    测不到指标的盒子误判为健康（这条约定来自 field-soak.sh:26-27）。
+    测不到指标的盒子误判为健康。
 
     继承 ORMModel 是为了让 `sampled_at` 也走"补 Z"的统一时间戳序列化。
     """
@@ -404,7 +413,7 @@ class HostStatusOut(ORMModel):
 
     #: CPU 温度（℃）。None=没测到（没有 vcgencmd）
     cpu_temp_c: float | None = None
-    #: get_throttled 原始值，如 "0x0"；与 field-soak 的 throttled 列逐字一致
+    #: get_throttled 原始值，如 "0x0"；与现场巡检 CSV 的 throttled 列逐字一致
     throttled: str | None = None
     #: 由原始值派生：True=正常(0x0)，False=有欠压/降频，None=没测到
     throttled_ok: bool | None = None

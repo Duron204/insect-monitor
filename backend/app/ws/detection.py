@@ -40,6 +40,11 @@ from ..models import ModelInfo, Task, TaskMode, TaskStatus, User, utcnow
 from ..security import decode_access_token
 from ..services.alerts import evaluate_task
 from ..services.imaging import from_base64_image
+from ..services.model_switch import (
+    ModelSwitchError,
+    check_selectable,
+    switch_to_model,
+)
 from ..services.session import DetectionSession
 from ..services.taskmeta import dump_counts
 
@@ -209,10 +214,25 @@ async def detection_socket(websocket: WebSocket) -> None:
     settings = app.state.settings
 
     # ---------------------------------------------------------- 鉴权
+    #
+    # 刻意用 `receive()` 自己判消息类型，而不是 `receive_text()`：首帧若是**二进制**
+    # （任何人不必持有令牌就能发），Starlette 的 `receive_text()` 会去取
+    # `message["text"]` 抛 KeyError —— 未捕获的异常日志会刷屏，客户端也等不到
+    # 约定好的 4400。与 ws/agent.py 的鉴权段保持同一写法。
     try:
-        raw = await asyncio.wait_for(websocket.receive_text(), timeout=_AUTH_TIMEOUT_S)
+        message = await asyncio.wait_for(websocket.receive(), timeout=_AUTH_TIMEOUT_S)
+    except (asyncio.TimeoutError, WebSocketDisconnect):
+        await websocket.close(code=_CLOSE_BAD_MESSAGE, reason="需要先发送 auth 消息")
+        return
+    if message.get("type") == "websocket.disconnect":
+        return
+    raw = message.get("text")
+    if not raw:
+        await websocket.close(code=_CLOSE_BAD_MESSAGE, reason="首条消息必须是 auth 文本帧")
+        return
+    try:
         first = json.loads(raw)
-    except (asyncio.TimeoutError, json.JSONDecodeError, WebSocketDisconnect):
+    except json.JSONDecodeError:
         await websocket.close(code=_CLOSE_BAD_MESSAGE, reason="需要先发送 auth 消息")
         return
 
@@ -281,7 +301,18 @@ async def detection_socket(websocket: WebSocket) -> None:
 
     try:
         while True:
-            message = json.loads(await websocket.receive_text())
+            event = await websocket.receive()
+            if event.get("type") == "websocket.disconnect":
+                break
+            text = event.get("text")
+            if text is None:
+                await _send_error(websocket, "bad_message", "只接受文本 JSON 帧")
+                continue
+            try:
+                message = json.loads(text)
+            except json.JSONDecodeError:
+                await _send_error(websocket, "bad_json", "消息不是合法 JSON")
+                continue
             if not isinstance(message, dict):
                 continue
             message_type = message.get("type")
@@ -293,16 +324,22 @@ async def detection_socket(websocket: WebSocket) -> None:
             if message_type == "update_params":
                 conf = message.get("conf")
                 iou = message.get("iou")
+                try:
+                    new_conf = None if conf is None else min(max(float(conf), 0.0), 1.0)
+                    new_iou = None if iou is None else min(max(float(iou), 0.0), 1.0)
+                except (TypeError, ValueError):
+                    await _send_error(websocket, "bad_params", "conf/iou 必须是 0~1 的数字")
+                    continue
                 if session is not None:
-                    session.set_params(conf, iou)
+                    session.set_params(new_conf, new_iou)
                     use_conf, use_iou = session.conf, session.iou
                 else:
                     # 会话还没建（首帧之前就拖了滑块）：只记本连接的选择，
                     # 建会话时用它初始化；不改全局 detector 默认值。
-                    if conf is not None:
-                        pending_conf = min(max(float(conf), 0.0), 1.0)
-                    if iou is not None:
-                        pending_iou = min(max(float(iou), 0.0), 1.0)
+                    if new_conf is not None:
+                        pending_conf = new_conf
+                    if new_iou is not None:
+                        pending_iou = new_iou
                     use_conf = pending_conf if pending_conf is not None else detector.conf
                     use_iou = pending_iou if pending_iou is not None else detector.iou
                 await websocket.send_json(
@@ -314,24 +351,37 @@ async def detection_socket(websocket: WebSocket) -> None:
                 continue
 
             if message_type == "select_model":
-                model_id = message.get("id")
-                db = app.state.session_factory()
+                # 与 HTTP /api/models/select 走**同一条流程**（services/model_switch.py）：
+                # 校验 → 权重重载 → 场景/知识库切换 → 写回 config，避免"新权重 + 旧标签"。
                 try:
-                    row = db.get(ModelInfo, int(model_id)) if model_id is not None else None
+                    row_id = int(message.get("id"))
                 except (TypeError, ValueError):
-                    row = None
-                finally:
-                    db.close()
-                if row is None or not row.exists:
+                    row_id = None
+                if row_id is None:
                     await _send_error(websocket, "model_not_found", "模型不存在或文件已丢失")
                     continue
+                db = app.state.session_factory()
                 try:
-                    await to_thread.run_sync(detector.load, row.path)
-                    await websocket.send_json(
-                        {"type": "model_changed", "detector": detector.info()}
-                    )
-                except Exception as exc:  # noqa: BLE001
-                    await _send_error(websocket, "model_load_failed", f"加载失败：{exc}")
+                    row = db.get(ModelInfo, row_id)
+                    current_settings = app.state.settings
+                    try:
+                        check_selectable(row, current_settings)
+                        app.state.settings = await switch_to_model(
+                            settings=current_settings, detector=detector, db=db, row=row
+                        )
+                    except ModelSwitchError as exc:
+                        code = (
+                            "model_not_found"
+                            if exc.status_code in (404, 409)
+                            else "model_load_failed"
+                        )
+                        await _send_error(websocket, code, str(exc))
+                        continue
+                finally:
+                    db.close()
+                await websocket.send_json(
+                    {"type": "model_changed", "detector": detector.info()}
+                )
                 continue
 
             if message_type == "frame":
@@ -411,8 +461,6 @@ async def detection_socket(websocket: WebSocket) -> None:
 
     except WebSocketDisconnect:
         logger.info("WebSocket 客户端断开")
-    except json.JSONDecodeError:
-        await _send_error(websocket, "bad_json", "消息不是合法 JSON")
     except Exception as exc:  # noqa: BLE001 - 连接级异常不应影响其它连接
         logger.warning("WebSocket 会话异常：%s", exc)
     finally:

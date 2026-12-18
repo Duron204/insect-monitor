@@ -20,6 +20,12 @@ _last_sweep = 0.0
 _SWEEP_INTERVAL_S = 300.0
 
 
+#: 粗清扫阈值：只删「最后失败时间已远超任何调用方窗口」的 key。
+#: 不能再用 WINDOW_S 当阈值 —— 注册限流这类调用方窗口比 60 秒长得多，
+#: 按 60 秒扫会把还在窗口里的记录提前删掉，限流形同虚设。
+_SWEEP_AGE_S = 3600.0
+
+
 def _sweep(now: float) -> None:
     """清掉已经过窗的 key。
 
@@ -32,7 +38,7 @@ def _sweep(now: float) -> None:
         return
     _last_sweep = now
     for key, stamps in list(_fails.items()):
-        if not stamps or now - stamps[-1] >= WINDOW_S:
+        if not stamps or now - stamps[-1] >= _SWEEP_AGE_S:
             _fails.pop(key, None)
 
 
@@ -40,26 +46,35 @@ def _key(namespace: str, ip: str, name: str) -> tuple[str, str, str]:
     return (namespace, ip or "-", (name or "").strip().lower())
 
 
-def _stamps(namespace: str, ip: str, name: str) -> list[float]:
+def _stamps(namespace: str, ip: str, name: str, window_s: float = WINDOW_S) -> list[float]:
     now = time.monotonic()
     _sweep(now)
     key = _key(namespace, ip, name)
-    stamps = [t for t in _fails.get(key, []) if now - t < WINDOW_S]
+    stamps = [t for t in _fails.get(key, []) if now - t < window_s]
     _fails[key] = stamps
     return stamps
 
 
-def too_many(namespace: str, ip: str, name: str) -> bool:
+def too_many(
+    namespace: str,
+    ip: str,
+    name: str,
+    *,
+    window_s: float = WINDOW_S,
+    max_fails: int = MAX_FAILS,
+) -> bool:
     """窗口内失败次数是否已达上限。"""
-    return len(_stamps(namespace, ip, name)) >= MAX_FAILS
+    return len(_stamps(namespace, ip, name, window_s)) >= max_fails
 
 
-def note_fail(namespace: str, ip: str, name: str) -> None:
-    """记一次失败。"""
+def note_fail(namespace: str, ip: str, name: str, *, window_s: float = WINDOW_S) -> None:
+    """记一次失败（或计数事件）。"""
     _sweep(time.monotonic())
     key = _key(namespace, ip, name)
-    _fails.setdefault(key, []).append(time.monotonic())
-    _fails[key] = _fails[key][-32:]
+    now = time.monotonic()
+    stamps = [t for t in _fails.get(key, []) if now - t < window_s]
+    stamps.append(now)
+    _fails[key] = stamps[-32:]
 
 
 def reset(namespace: str | None = None) -> None:

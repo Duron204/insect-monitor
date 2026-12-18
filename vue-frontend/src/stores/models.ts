@@ -171,15 +171,6 @@ export const useModelsStore = defineStore('models', () => {
   // 之前写成 ?.length，数字没有 length，于是页面上永远显示 0。
   const classCount = computed(() => health.value?.class_count ?? 0)
 
-  function reset(): void {
-    items.value = []
-    currentPath.value = null
-    recommendedId.value = null
-    activeScenario.value = ''
-    loaded.value = false
-    error.value = null
-  }
-
   return {
     items,
     currentPath,
@@ -208,7 +199,6 @@ export const useModelsStore = defineStore('models', () => {
     stopHealthPolling,
     backendOnline,
     modelLoaded,
-    classCount,
-    reset
+    classCount
   }
 })

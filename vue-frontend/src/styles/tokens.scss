@@ -1,80 +1,78 @@
 /**
  * 设计令牌（Design Tokens）
- * 深色数据台为默认主题，[data-theme="light"] 切换浅色。
+ * 单一浅色主题（不再提供深色切换）：底色/面板/文字等颜色令牌直接挂在 :root。
  * 所有颜色 / 间距 / 字体均走 CSS 变量，组件里禁止硬编码色值。
  */
 
-:root,
-[data-theme='dark'] {
-  color-scheme: dark;
+:root {
+  color-scheme: light;
 
   /* ---- 底色与面板 ----
-     中性灰里只留一丝绿（此前 #0f1712 偏橄榄，检测图放上去整屏发黄绿，
-     虫体与叶片的颜色都不够准）。层次靠"逐级变亮 + 细线"表达，
-     不靠提高饱和度。 */
-  --ip-bg: #0f1412;
-  --ip-bg-deep: #090d0b;
-  --ip-panel: #171e1b;
-  --ip-panel-2: #1c2421;
-  --ip-panel-3: #222b27;
-  --ip-elevate: #28322d;
+     中性灰里只留一丝绿，层次靠"逐级变亮 + 细线"表达，不靠提高饱和度；
+     检测图放在浅底上，虫体与叶片的颜色判断更准。 */
+  --ip-bg: #f4f6f3;
+  --ip-bg-deep: #e9ede8;
+  --ip-panel: #ffffff;
+  --ip-panel-2: #f7f9f6;
+  --ip-panel-3: #eef2ee;
+  --ip-elevate: #ffffff;
 
   /* ---- 线条（同色系、低对比，避免每块卡片都像贴了胶带） ---- */
-  --ip-line: #2a332f;
-  --ip-line-soft: #202724;
-  --ip-line-strong: #3b4842;
+  --ip-line: #e2e8e1;
+  --ip-line-soft: #edf1ec;
+  --ip-line-strong: #c6d0c8;
 
   /* ---- 文字 ---- */
-  --ip-text: #e9efea;
-  --ip-text-2: #a8b5af;
-  --ip-text-3: #79867f;
-  --ip-text-inv: #0a0f0c;
+  --ip-text: #16201b;
+  --ip-text-2: #4a5a51;
+  --ip-text-3: #77857c;
+  --ip-text-inv: #ffffff;
 
-  /* ---- 主色（苔绿，略提亮度让它在深底上更"活"） ---- */
-  --ip-primary: #35a86a;
-  --ip-primary-hover: #46c07f;
-  --ip-primary-active: #2b8f57;
-  --ip-primary-weak: rgba(53, 168, 106, 0.16);
-  --ip-primary-line: rgba(53, 168, 106, 0.44);
-  --ip-primary-glow: rgba(53, 168, 106, 0.28);
+  /* ---- 主色（苔绿） ---- */
+  --ip-primary: #1f6b4a;
+  --ip-primary-hover: #27855c;
+  --ip-primary-active: #175a3d;
+  --ip-primary-weak: rgba(31, 107, 74, 0.1);
+  --ip-primary-line: rgba(31, 107, 74, 0.34);
+  --ip-primary-glow: rgba(33, 138, 82, 0.18);
 
   /* ---- 图表分类色板 ----
      分类饼图/趋势线的系列色。与语义色分开：图表需要的是
      "彼此可区分"，而语义色承担"对错高低"的含义，混用会误导读图。
-     深底下按"绿→青→蓝→紫→粉→橙"拉开色相，前四色两两 ΔE 足够大，
+     按"绿→青→蓝→紫→粉→橙"拉开色相，前四色两两 ΔE 足够大，
      相邻扇区不会糊成一片。 */
-  --ip-chart-1: #3fb87c;
-  --ip-chart-2: #5ac8d8;
-  --ip-chart-3: #e3a13c;
-  --ip-chart-4: #6f9fe8;
-  --ip-chart-5: #b07de0;
-  --ip-chart-6: #e0708a;
-  --ip-chart-7: #4fbfa8;
-  --ip-chart-8: #b6c94a;
+  --ip-chart-1: #1f6b4a;
+  --ip-chart-2: #2b8fa3;
+  --ip-chart-3: #b9761a;
+  --ip-chart-4: #2f6bb8;
+  --ip-chart-5: #7a4fb8;
+  --ip-chart-6: #b24a63;
+  --ip-chart-7: #2f8a80;
+  --ip-chart-8: #7a8f2e;
 
   /* ---- 告警（琥珀） ---- */
-  --ip-warn: #e3a13c;
-  --ip-warn-weak: rgba(227, 161, 60, 0.15);
-  --ip-warn-line: rgba(227, 161, 60, 0.45);
+  --ip-warn: #b9761a;
+  --ip-warn-weak: rgba(185, 118, 26, 0.12);
+  --ip-warn-line: rgba(185, 118, 26, 0.4);
 
   /* ---- 语义色 ---- */
-  --ip-danger: #e05a56;
-  --ip-danger-weak: rgba(224, 90, 86, 0.15);
-  --ip-info: #5b9ae0;
-  --ip-info-weak: rgba(91, 154, 224, 0.15);
-  --ip-ok: #3fb87c;
+  --ip-danger: #c0392b;
+  --ip-danger-weak: rgba(192, 57, 43, 0.1);
+  --ip-info: #2f6bb8;
+  --ip-info-weak: rgba(47, 107, 184, 0.1);
+  --ip-ok: #1f6b4a;
 
   /* ---- 叠层 / 阴影（克制，不用彩色大渐变） ---- */
-  --ip-shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 1px 2px rgba(0, 0, 0, 0.4);
-  --ip-shadow-md: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 22px rgba(0, 0, 0, 0.46);
-  --ip-inner: inset 0 1px 0 rgba(255, 255, 255, 0.03), inset 0 -12px 24px -20px rgba(0, 0, 0, 0.65);
-  --ip-mask: rgba(5, 8, 7, 0.64);
+  --ip-shadow-sm: 0 1px 2px rgba(22, 32, 27, 0.06);
+  --ip-shadow-md: 0 20px 44px -26px rgba(22, 32, 27, 0.3);
+  --ip-inner: inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  --ip-mask: rgba(22, 32, 27, 0.42);
 
   /* ---- 品牌层：渐变主色 + 玻璃高光 + 焦点环（登录页与品牌块共用） ---- */
-  --ip-primary-grad: linear-gradient(135deg, #5fe0a4 0%, #35a86a 52%, #1d7a4a 100%);
-  --ip-brand-tile: linear-gradient(150deg, rgba(53, 168, 106, 0.55) 0%, rgba(53, 168, 106, 0.16) 48%, rgba(23, 30, 27, 0.92) 100%);
-  --ip-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.014) 42%, rgba(255, 255, 255, 0) 100%);
-  --ip-ring: 0 0 0 3px rgba(53, 168, 106, 0.22);
+  --ip-primary-grad: linear-gradient(135deg, #34b374 0%, #1f6b4a 55%, #175f39 100%);
+  --ip-brand-tile: linear-gradient(150deg, rgba(33, 138, 82, 0.24) 0%, rgba(33, 138, 82, 0.07) 52%, rgba(255, 255, 255, 0.92) 100%);
+  --ip-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.55) 100%);
+  --ip-ring: 0 0 0 3px rgba(33, 138, 82, 0.18);
 
   /* ---- 尺寸 ---- */
   --ip-radius: 10px;
@@ -140,61 +138,6 @@
   --ip-bp-xl: 1680px;
 }
 
-[data-theme='light'] {
-  color-scheme: light;
-
-  --ip-bg: #f4f6f3;
-  --ip-bg-deep: #e9ede8;
-  --ip-panel: #ffffff;
-  --ip-panel-2: #f7f9f6;
-  --ip-panel-3: #eef2ee;
-  --ip-elevate: #ffffff;
-
-  --ip-line: #e2e8e1;
-  --ip-line-soft: #edf1ec;
-  --ip-line-strong: #c6d0c8;
-
-  --ip-text: #16201b;
-  --ip-text-2: #4a5a51;
-  --ip-text-3: #77857c;
-  --ip-text-inv: #ffffff;
-
-  --ip-primary: #1f6b4a;
-  --ip-primary-hover: #27855c;
-  --ip-primary-active: #175a3d;
-  --ip-primary-weak: rgba(31, 107, 74, 0.1);
-  --ip-primary-line: rgba(31, 107, 74, 0.34);
-  --ip-primary-glow: rgba(33, 138, 82, 0.18);
-
-  --ip-chart-1: #1f6b4a;
-  --ip-chart-2: #2b8fa3;
-  --ip-chart-3: #b9761a;
-  --ip-chart-4: #2f6bb8;
-  --ip-chart-5: #7a4fb8;
-  --ip-chart-6: #b24a63;
-  --ip-chart-7: #2f8a80;
-  --ip-chart-8: #7a8f2e;
-
-  --ip-warn: #b9761a;
-  --ip-warn-weak: rgba(185, 118, 26, 0.12);
-  --ip-warn-line: rgba(185, 118, 26, 0.4);
-
-  --ip-danger: #c0392b;
-  --ip-danger-weak: rgba(192, 57, 43, 0.1);
-  --ip-info: #2f6bb8;
-  --ip-info-weak: rgba(47, 107, 184, 0.1);
-  --ip-ok: #1f6b4a;
-
-  --ip-shadow-sm: 0 1px 2px rgba(22, 32, 27, 0.06);
-  --ip-shadow-md: 0 20px 44px -26px rgba(22, 32, 27, 0.3);
-  --ip-inner: inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  --ip-mask: rgba(22, 32, 27, 0.42);
-
-  --ip-primary-grad: linear-gradient(135deg, #34b374 0%, #1f6b4a 55%, #175f39 100%);
-  --ip-brand-tile: linear-gradient(150deg, rgba(33, 138, 82, 0.24) 0%, rgba(33, 138, 82, 0.07) 52%, rgba(255, 255, 255, 0.92) 100%);
-  --ip-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.55) 100%);
-  --ip-ring: 0 0 0 3px rgba(33, 138, 82, 0.18);
-}
 
 /* ---- 断点与适配说明（2026-11-11 修订） ----
    此前版本曾在此声明"本系统只在电脑上使用，不需要分辨率适配"——

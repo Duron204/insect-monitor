@@ -24,6 +24,16 @@ DEFAULT_CONFIG_PATH: Path = PROJECT_ROOT / "config.yaml"
 logger = logging.getLogger("insect.config")
 
 
+def harden_permissions(path: str | Path, mode: int = 0o600) -> None:
+    """把含密钥/令牌的文件收成仅属主可读写（POSIX）；Windows 与不支持的文件系统上静默跳过。"""
+    if os.name != "posix":
+        return
+    try:
+        os.chmod(path, mode)
+    except OSError:
+        pass
+
+
 def _sub(cls: type, raw: Any) -> Any:
     """只保留 dataclass 已知字段，忽略 YAML 里的多余键（便于平滑演进）。"""
     if not isinstance(raw, dict):
@@ -98,8 +108,10 @@ class LocalCameraConfig:
     height: int = 720
     # 定时抓拍间隔（分钟）；0 = 不自动抓拍，只在页面手动触发
     interval_min: int = 30
-    conf: float = 0.25
-    iou: float = 0.5
+    # 检测阈值：None（YAML 里留空/不写）表示沿用 inference.conf / inference.iou。
+    # 0 是合法值（保留全部检测），不会被当成"没配"。
+    conf: float | None = 0.25
+    iou: float | None = 0.5
     # 打开摄像头后先丢弃几帧：自动曝光/白平衡需要时间稳定，
     # 第一帧往往是全黑或严重偏色，直接送检测会得到莫名其妙的漏检。
     warmup_frames: int = 5
@@ -213,33 +225,29 @@ class SecurityConfig:
 
 @dataclass(frozen=True)
 class LoRaConfig:
-    """LoRa 兜底链路（设备到货前默认关闭，行为与未接入时一致）。
+    """LoRa 兜底链路接收端开关（设备到货前默认关闭）。
 
-    - `token`：接收进程向后端投递时带的 `X-LoRa-Token`，留空表示不校验。
-    - `frame_prefix`：透传固件可能在 JSON 前加 `addr,freq,` 前缀，编解码按它兜底。
+    本仓库只保留**接收端**接口（`POST /api/lora/detection`、`GET /api/lora/link`）：
+    - `enabled`：false 时投递接口按 404 处理；
+    - `token`：独立接收进程向后端投递时带的 `X-LoRa-Token`。**必填**：
+      留空时投递接口返回 503（fail-closed），不会放行匿名写入。
+    设备侧编解码/发送端实现不在本仓库。
     """
 
     enabled: bool = False
-    port: str = "/dev/ttyAMA0"
-    baudrate: int = 9600
-    address: int = 1
     token: str = ""
-    ack_timeout_s: float = 2.0
-    max_retries: int = 3
-    frame_prefix: str = "insect-v1"
 
 
 @dataclass
 class EnvironmentConfig:
-    """环境监测：SHT31/BME280 走 I²C，`mock` 用于无硬件的契约联调。"""
+    """环境监测：SHT31 走 I²C，`mock` 用于无硬件的契约联调（BME280 尚未实现）。"""
 
     enabled: bool = False
-    sensor: str = "mock"          # mock | sht31 | bme280
+    sensor: str = "mock"          # mock | sht31
     i2c_bus: int = 1
     address: int = 0x44
     sample_interval_s: int = 30
-    stale_after_s: int = 600
-    device_id: int = 1             # 采样归属设备（开发库默认 1 号 Pi）
+    device_id: int | None = 1     # 采样归属设备；该 id 不存在时自动按无归属（NULL）记录
 
 
 @dataclass
@@ -321,6 +329,7 @@ class Settings:
         value = secrets.token_urlsafe(48)
         secret_file.parent.mkdir(parents=True, exist_ok=True)
         secret_file.write_text(value, encoding="utf-8")
+        harden_permissions(secret_file)
         return value
 
     def ensure_dirs(self) -> None:

@@ -1,9 +1,9 @@
 /**
  * 主机端：摄像头与视频两个舞台组件。
  *
- * 这个名字带 `.active`，由 `vite.config.ts` 按构建 mode 别名到
- * `stages.center.ts`（主机）或 `stages.edge.ts`（树莓派）。树莓派构建里
- * 这个文件根本不会被解析，CameraPanel/VideoStage 的代码也就不会进包。
+ * 由 `stages.active.ts` 按**运行期角色**（`IS_EDGE`，来自 /__role.js）选用。
+ * 单一构建产物下两份实现都在同一个包里（并非构建期 alias 剔除了另一端）；
+ * 树莓派端的路由不渲染这两个组件，所以它们的模板不会被挂载。
  */
 export { default as CameraPanel } from './CameraPanel.vue'
 export { default as VideoStage } from './VideoStage.vue'

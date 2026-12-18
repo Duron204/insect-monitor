@@ -47,8 +47,12 @@ def persist_frame_task(
     不存在可用来去重的跨帧信息。
     """
     directory = task_dir(settings, task.id)
-    save_image(directory / "original.jpg", frame)
-    save_image(directory / "annotated.jpg", draw_detections(frame, detections))
+    saved = save_image(directory / "original.jpg", frame) and save_image(
+        directory / "annotated.jpg", draw_detections(frame, detections)
+    )
+    if not saved:
+        # 以前忽略返回值：盘满时任务照样"成功"，只是界面上图片 404。
+        raise OSError("保存检测产物失败（磁盘空间不足或输出目录不可写）")
 
     for det in detections:
         db.add(DetectionRow(**detection_to_row_kwargs(det, task.id, 1)))

@@ -18,7 +18,7 @@ from app.services.detector import DetectorService
 
 # ---------------------------------------------------------------- throttle
 def test_throttle_blocks_after_limit_then_resets() -> None:
-    args = ("weapp_bind", "127.0.0.1", "tester")
+    args = ("login", "127.0.0.1", "tester")
     throttle.reset()
     for _ in range(throttle.MAX_FAILS):
         assert throttle.too_many(*args) is False
@@ -59,13 +59,13 @@ def test_load_settings_reads_lora_and_environment(tmp_path: Path) -> None:
     # P0 回归：Settings(...) 曾漏传 lora/environment，YAML 里写了也一直走默认值。
     path = tmp_path / "config.yaml"
     path.write_text(
-        "lora:\n  enabled: true\n  port: COM9\n"
+        "lora:\n  enabled: true\n  token: s3cret\n"
         "environment:\n  enabled: true\n  sample_interval_s: 7\n",
         encoding="utf-8",
     )
     settings = load_settings(path)
     assert settings.lora.enabled is True
-    assert settings.lora.port == "COM9"
+    assert settings.lora.token == "s3cret"
     assert settings.environment.enabled is True
     assert settings.environment.sample_interval_s == 7
 

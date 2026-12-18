@@ -51,6 +51,24 @@ def main() -> int:
     out = Path(args.out) if args.out else ROOT / "release" / f"insect-monitor-{stamp}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
 
+    if not (ROOT / "vue-frontend" / "dist" / "index.html").is_file():
+        print(
+            "[失败] 找不到 vue-frontend/dist/index.html —— 离线包必须带前端构建产物。\n"
+            "       请先执行：cd vue-frontend && npm ci && npm run build"
+        )
+        return 1
+    if not args.no_weights:
+        weight_files = [
+            p for p in (ROOT / WEIGHT_DIR).rglob("*") if p.suffix.lower() in {".pt", ".onnx"}
+        ] if (ROOT / WEIGHT_DIR).is_dir() else []
+        if not weight_files:
+            print(
+                "[失败] weights/ 下没有模型权重 —— 离线包会跑不起来。\n"
+                "       请先放入权重（或从 Releases 下载 weights-<日期>.zip 解压到项目根）；\n"
+                "       确实要打不含权重的包请显式加 --no-weights。"
+            )
+            return 1
+
     dirs = list(INCLUDE_DIRS)
     if not args.no_weights:
         dirs.append(WEIGHT_DIR)

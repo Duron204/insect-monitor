@@ -1,5 +1,5 @@
 import { get } from './client'
-import type { AgentStatusOut, HealthOut, HostStatusOut } from '@/types'
+import type { HealthOut, HostStatusOut } from '@/types'
 
 /* ---------------------------- 系统健康 ---------------------------- */
 
@@ -16,15 +16,5 @@ export function health(): Promise<HealthOut> {
  */
 export function hostStatus(): Promise<HostStatusOut> {
   return get<HostStatusOut>('/system/host')
-}
-
-/**
- * 本机边缘代理状态（配对、推流、实时识别开关）。
- *
- * 与 `hostStatus()` 的区别：那个是温度/磁盘，这个是"盒子挂没挂上中心、
- * 有没有在推流"。设置页的「实时识别」开关靠它决定显示与初始状态。
- */
-export function agentStatus(): Promise<AgentStatusOut> {
-  return get<AgentStatusOut>('/system/agent')
 }
 

@@ -62,7 +62,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import __version__
-from ..config import Settings
+from ..config import Settings, harden_permissions
 from ..models import utcnow
 from . import imaging
 from .device_signature import public_key_from_private, signing_message
@@ -493,6 +493,7 @@ class EdgeAgentService:
                 tmp = self._signing_key_path.with_suffix(".tmp")
                 tmp.write_bytes(raw)
                 os.replace(tmp, self._signing_key_path)
+                harden_permissions(self._signing_key_path)
                 self._signing_key = key
                 logger.info("已生成设备签名私钥：%s", self._signing_key_path)
         except Exception:  # noqa: BLE001 - 失败就降级为不上签名
@@ -689,6 +690,7 @@ class EdgeAgentService:
             path = Path(self._settings.data_dir) / _PAIRING_NOTICE_FILE
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"{code}\n", encoding="utf-8")
+            harden_permissions(path)
         except OSError as exc:  # 写不进去也要继续，日志里那份仍然有效
             logger.warning("配对码通知文件写入失败（不影响配对）：%s", exc)
 
@@ -965,8 +967,17 @@ class EdgeAgentService:
         """
         frame, source_info = self._camera.grab_frame()
         backend = str(source_info["name"])
-        conf = self._settings.local_camera.conf or self._settings.inference.conf
-        iou = self._settings.local_camera.iou or self._settings.inference.iou
+        # 只有 None 才算"没配"：conf=0 是合法配置（保留全部检测），与 local_camera 同口径。
+        conf = (
+            self._settings.local_camera.conf
+            if self._settings.local_camera.conf is not None
+            else self._settings.inference.conf
+        )
+        iou = (
+            self._settings.local_camera.iou
+            if self._settings.local_camera.iou is not None
+            else self._settings.inference.iou
+        )
 
         result = self._detector.infer(frame, conf, iou)
         payload = self._build_payload(

@@ -11,7 +11,7 @@ const props = withDefaults(
     loading?: boolean
     unit?: string
   }>(),
-  { height: 220, loading: false, unit: '框' }
+  { height: 220, loading: false, unit: '只' }
 )
 
 const { palette } = useChartTheme()

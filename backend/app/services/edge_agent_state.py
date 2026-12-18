@@ -10,6 +10,9 @@ import os
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from ..config import harden_permissions
+
+
 def _read_key(path: Path, key: str) -> str | None:
     """从 `Key : Value` 形式的文件里取一个值；读不到返回 None（不是抛）。"""
     try:
@@ -104,3 +107,5 @@ class AgentState:
             json.dumps(asdict(self), ensure_ascii=False, indent=2), encoding="utf-8"
         )
         os.replace(tmp, path)
+        # agent.json 里有设备令牌，只给属主读写
+        harden_permissions(path)

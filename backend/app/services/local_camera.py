@@ -619,13 +619,24 @@ class LocalCameraService:
             db.commit()
             db.refresh(task)
 
-            result = self._detector.infer(frame, task.conf, task.iou)
-            counts = persist_frame_task(
-                db, self._settings, task, frame, result.detections, result.inference_ms
-            )
-            from .alerts import evaluate_task  # 局部导入避免模块级循环依赖
+            try:
+                result = self._detector.infer(frame, task.conf, task.iou)
+                counts = persist_frame_task(
+                    db, self._settings, task, frame, result.detections, result.inference_ms
+                )
+                from .alerts import evaluate_task  # 局部导入避免模块级循环依赖
 
-            triggered = evaluate_task(db, task)
+                triggered = evaluate_task(db, task)
+            except Exception as exc:
+                # 推理/写盘/落库任一步失败都要把任务落成 FAILED，不能留在 RUNNING
+                db.rollback()
+                failed = db.get(Task, task.id)
+                if failed is not None:
+                    failed.status = TaskStatus.FAILED
+                    failed.error = f"{type(exc).__name__}: {exc}"[:500]
+                    failed.finished_at = utcnow()
+                    db.commit()
+                raise
 
             forwarded = False
             if on_result is not None:

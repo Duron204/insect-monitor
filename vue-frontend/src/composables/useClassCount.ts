@@ -10,8 +10,8 @@ import { health } from '@/api/system'
  *
  * 模块级单例：多个组件共用同一次请求与同一个 ref。
  *
- * 注意：端的差异在**构建期**由 `@/role` 的 `IS_EDGE` 决定，不再从
- * `health.edge_mode` 推断 —— 同一份源码两套构建，运行期不再需要问后端"我是谁"。
+ * 注意：端的差异由 `@/role` 的 `IS_EDGE`（运行期 /__role.js 注入的 `window.__EDGE__`）
+ * 决定，不再从 `health.edge_mode` 推断 —— 同一份构建产物跑两端，启动时注入角色。
  */
 const count = ref<number | null>(null)
 let pending: Promise<void> | null = null

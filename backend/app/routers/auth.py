@@ -26,6 +26,7 @@ from ..schemas import (
     AvatarOut,
     MessageOut,
     PasswordChange,
+    PasswordChangeOut,
     TokenOut,
     UserCreate,
     UserLogin,
@@ -45,6 +46,15 @@ _MAX_AVATAR_MB = 2
 
 # 统一的口令错误文案：不区分「用户不存在」与「密码错误」，避免用户名枚举
 _LOGIN_WINDOW_S = throttle.WINDOW_S
+
+#: 注册限流：同一来源 IP 每小时最多成功注册这么多账号。
+#: 注册是匿名入口，不限流的话配合「按账号限流的绑定/登录」可以靠刷小号绕过。
+_REGISTER_WINDOW_S = 3600.0
+_MAX_REGISTERS_PER_IP = 10
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "-"
 
 
 def _too_many(ip: str, username: str) -> bool:
@@ -80,13 +90,25 @@ def _to_token_out(user: User, settings: Settings) -> TokenOut:
 )
 def register(
     payload: UserCreate,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> UserOut:
     """注册新账号。**只在主机端开放**。
 
     树莓派是"一台设备一个账号"：它的账号由 `/auth/edge` 自动创建，
     再允许注册只会堆出多套互相看不见的数据，现场也没人清理。
+
+    注册是匿名入口，按来源 IP 限流；`avatar_path` 不接受客户端指定
+    （只能从空开始，之后走上传头像接口），避免塞任意外链/路径进 `<img src>`。
     """
+    ip = _client_ip(request)
+    if throttle.too_many(
+        "register", ip, "*", window_s=_REGISTER_WINDOW_S, max_fails=_MAX_REGISTERS_PER_IP
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="该来源注册过于频繁，请稍后再试",
+        )
     exists = db.scalar(select(User).where(User.username == payload.username))
     if exists is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="该用户名已被注册")
@@ -94,11 +116,11 @@ def register(
     user = User(
         username=payload.username,
         password_hash=hash_password(payload.password),
-        avatar_path=payload.avatar_path,
     )
     db.add(user)
     db.commit()
     db.refresh(user)
+    throttle.note_fail("register", ip, "*", window_s=_REGISTER_WINDOW_S)
     return UserOut.model_validate(user)
 
 
@@ -188,20 +210,30 @@ def me(current: User = Depends(get_current_user)) -> UserOut:
     return UserOut.model_validate(current)
 
 
-@router.post("/password", response_model=MessageOut)
+@router.post("/password", response_model=PasswordChangeOut)
 def change_password(
     payload: PasswordChange,
     current: User = Depends(get_current_user),
     db: Session = Depends(get_db),
-) -> MessageOut:
-    """改口令。"""
+    settings: Settings = Depends(get_settings),
+) -> PasswordChangeOut:
+    """改口令：递增 token_version 吊销所有旧令牌，同时回一枚新令牌给当前页面续用。"""
     if not verify_password(payload.old_password, current.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="原密码不正确")
 
     current.password_hash = hash_password(payload.new_password)
     current.must_reset_password = False
+    # 旧令牌全部失效（登出/别的设备都要重新登录）；当前页面拿响应里的新令牌继续用
+    current.token_version = int(current.token_version or 0) + 1
     db.commit()
-    return MessageOut(message="密码已更新")
+    db.refresh(current)
+    token_out = _to_token_out(current, settings)
+    return PasswordChangeOut(
+        message="密码已更新，其它设备上的登录已失效",
+        access_token=token_out.access_token,
+        expires_in=token_out.expires_in,
+        user=token_out.user,
+    )
 
 
 @router.post("/avatar", response_model=AvatarOut)

@@ -125,9 +125,15 @@ def summary(
         if day is not None:
             by_day[str(day)] += int(count or 0)
 
+    # by_day 与 by_hour 必须用同一个口径（去重虫数 unique_objects）：
+    # 之前 by_day 累计 unique_objects、by_hour 却是任务数，两张图放在同一页上
+    # 会让人以为"峰值 03:00 有 12 只虫"，其实只是 12 次检测。
     by_hour = [0] * 24
     for hour, count in (
-        db.query(hour_expr, func.count(Task.id)).filter(*timed).group_by(hour_expr).all()
+        db.query(hour_expr, func.coalesce(func.sum(Task.unique_objects), 0))
+        .filter(*timed)
+        .group_by(hour_expr)
+        .all()
     ):
         if hour is not None:
             by_hour[int(hour)] = int(count or 0)

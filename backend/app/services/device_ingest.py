@@ -32,12 +32,11 @@
   * `task_id` 为空且租约已过 → 上一个多半是崩在半路，接管重做
   * 任务行被用户在历史页删掉了 → 台账还挂着，允许重做一条
 
-## 明确不做：磁盘 outbox
+## 重发与磁盘 outbox
 
-重发队列在代理进程的内存里（`deque(maxlen=8)`），进程崩掉时队列里那几条会丢。
-按 30 分钟一拍的节奏，丢的是"上一次抓拍"，不是"一整天的数据"，
-换来的是一份不用管文件锁、不用管磁盘写满的简单实现。
-这个取舍在 `edge_agent.py` 的 docstring 里也写了一遍。
+代理侧的重发队列已经落盘（`data_dir/edge_outbox/*.json`，见 `edge_agent.py` 的
+`_persist_payload` / `_restore_outbox`），进程崩溃重启后按 seq 补发；
+中心这边只负责按 `(device_id, seq)` 幂等收下，不依赖代理是否持久化。
 """
 from __future__ import annotations
 
@@ -209,10 +208,21 @@ def ingest_device_task(
     db.commit()
     db.refresh(task)
 
-    counts = persist_frame_task(
-        db, settings, task, frame, payload.detections, payload.inference_ms
-    )
-    triggered = evaluate_task(db, task)
+    try:
+        counts = persist_frame_task(
+            db, settings, task, frame, payload.detections, payload.inference_ms
+        )
+        triggered = evaluate_task(db, task)
+    except Exception as exc:  # noqa: BLE001 - 落库/写盘失败要把任务落成 FAILED
+        logger.exception("设备 %s（seq=%s）结果落库失败：task=%s", device.id, payload.seq, task.id)
+        db.rollback()
+        failed = db.get(Task, task.id)
+        if failed is not None:
+            failed.status = TaskStatus.FAILED
+            failed.error = f"{type(exc).__name__}: {exc}"[:500]
+            failed.finished_at = utcnow()
+            db.commit()
+        raise HTTPException(status_code=500, detail="设备结果落库失败") from exc
 
     # 回填台账：这一步之后，这个 seq 才算真正"做完"。
     # 放在 persist 之后是有意的 —— persist 已经 commit 过一次，

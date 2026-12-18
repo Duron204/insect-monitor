@@ -1,22 +1,35 @@
+# -*- coding: utf-8 -*-
 """LoRa 兜底通道接收：独立接收进程投递结构化结果。
 
-鉴权走 `X-LoRa-Token`（config.lora.token 为空时不校验），与用户登录无关；
+鉴权与开关（默认全部收紧）：
+
+- `lora.enabled=false` 时投递接口按 404 处理（功能未启用就不暴露入口）；
+- 投递接口必须带 `X-LoRa-Token`，与 `config.lora.token` 做常量时间比对；
+  `token` 留空视为未配置、直接拒绝（503），**不再 fail-open**；
+- `device_id` 必须指向库里已存在的设备，否则 404（不留给外键约束报 500）；
+- `payload` 序列化后上限 4 KB —— LoRa 单帧只有几百字节，防止匿名大包写库；
+- 读取链路状态的 `/lora/link` 给看板用，要求登录且只在主机端提供。
+
 幂等键 `(device_id, seq)`，重复投递返回 duplicate 而不是新增行。
 """
 from __future__ import annotations
 
+import hmac
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..deps import get_db
-from ..models import LoRaDetection, utcnow
+from ..deps import get_current_user, get_db, require_center
+from ..models import Device, LoRaDetection, utcnow
 
 router = APIRouter(prefix="/lora", tags=["lora"])
+
+#: 单条 payload 序列化后的上限（字节）。LoRa 单帧只有几百字节，4 KB 已极宽松。
+MAX_PAYLOAD_BYTES = 4096
 
 
 class LoRaIn(BaseModel):
@@ -28,16 +41,40 @@ class LoRaIn(BaseModel):
     recorded_at: datetime | None = None
 
 
+def _require_enabled(request: Request) -> None:
+    settings = getattr(request.app.state, "settings", None)
+    if not bool(getattr(getattr(settings, "lora", None), "enabled", False)):
+        raise HTTPException(status_code=404, detail="LoRa 链路未启用（config.yaml 的 lora.enabled=false）")
+
+
 def _check_token(request: Request) -> None:
     settings = getattr(request.app.state, "settings", None)
     expected = str(getattr(getattr(settings, "lora", None), "token", "") or "")
-    if expected and request.headers.get("X-LoRa-Token", "") != expected:
+    if not expected:
+        raise HTTPException(
+            status_code=503,
+            detail="LoRa token 未配置（config.yaml 的 lora.token），拒绝接收",
+        )
+    provided = request.headers.get("X-LoRa-Token", "")
+    if not hmac.compare_digest(provided, expected):
         raise HTTPException(status_code=401, detail="LoRa token 无效")
+
+
+def _naive_utc(value: datetime | None) -> datetime | None:
+    if value is not None and value.tzinfo is not None:
+        value = value.astimezone(timezone.utc).replace(tzinfo=None)
+    return value
 
 
 @router.post("/detection")
 def ingest(body: LoRaIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    _require_enabled(request)
     _check_token(request)
+    if db.get(Device, body.device_id) is None:
+        raise HTTPException(status_code=404, detail="设备不存在")
+    encoded = json.dumps(body.payload, ensure_ascii=False)
+    if len(encoded.encode("utf-8")) > MAX_PAYLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"payload 超过 {MAX_PAYLOAD_BYTES} 字节上限")
     exists = db.scalar(
         select(LoRaDetection.id).where(
             LoRaDetection.device_id == body.device_id,
@@ -50,18 +87,20 @@ def ingest(body: LoRaIn, request: Request, db: Session = Depends(get_db)) -> dic
         LoRaDetection(
             device_id=body.device_id,
             seq=body.seq,
-            payload_json=json.dumps(body.payload, ensure_ascii=False),
+            payload_json=encoded,
             rssi=body.rssi,
             snr=body.snr,
-            recorded_at=body.recorded_at,
+            recorded_at=_naive_utc(body.recorded_at),
         )
     )
     db.commit()
     return {"status": "ok", "seq": body.seq}
 
 
-@router.get("/link")
-def link(db: Session = Depends(get_db), limit: int = Query(1, ge=1, le=50)) -> dict:
+@router.get("/link", dependencies=[Depends(require_center), Depends(get_current_user)])
+def link(
+    db: Session = Depends(get_db), limit: int = Query(1, ge=1, le=50)
+) -> dict:
     total = db.scalar(select(func.count()).select_from(LoRaDetection)) or 0
     rows = db.scalars(
         select(LoRaDetection).order_by(LoRaDetection.id.desc()).limit(limit)

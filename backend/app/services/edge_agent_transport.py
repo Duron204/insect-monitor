@@ -40,7 +40,7 @@ class AgentTransport(Protocol):
     """代理与中心之间的两个动作：发一个 JSON 请求、开一条 WebSocket。
 
     抽成协议**只为一件事**：让配对 / 退避 / 重连这套状态机能在没有网络、
-    没有 Pi 的机器上被测（见 `tests/test_agent_client.py` 的假传输）。
+    没有 Pi 的机器上被测（注入一个假传输即可）。
     生产实现就是下面的 `HttpTransport`，没有第二份实现。
     """
 

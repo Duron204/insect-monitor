@@ -1,39 +1,23 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { readString, writeString } from '@/utils/storage'
 import type { DetectionSocketState } from '@/types'
-
-export type ThemeName = 'dark' | 'light'
 
 const SIDEBAR_KEY = 'ip_sidebar_collapsed'
 
 export const useUiStore = defineStore('ui', () => {
   /* ------------------------------- 主题 ------------------------------- */
 
-  // 单一浅色主题：不再提供深色切换。保留 theme/setTheme 的签名，
-  // 让仍有引用的旧组件不必一次性改完；新代码直接按浅色写样式。
-  const theme = ref<ThemeName>('light')
+  // 单一浅色主题：样式令牌以 :root 浅色为默认，<html data-theme="light"> 只是
+  // 保持属性一致（部分组件样式按它命中）。`theme` 仍保留为响应式引用，
+  // useChartTheme 依赖它重算图表色板。
+  const theme = ref<'light'>('light')
 
-  function applyTheme(value: ThemeName): void {
-    if (typeof document === 'undefined') return
-    document.documentElement.setAttribute('data-theme', value === 'dark' ? 'dark' : 'light')
-  }
-
-  function setTheme(value: ThemeName): void {
-    theme.value = 'light'
-    applyTheme('light')
-  }
-
-  function toggleTheme(): void {
-    setTheme('light')
-  }
-
-  /** 在 main.ts 挂载前调用，避免首屏闪烁 */
+  /** 在 main.ts 挂载前把主题属性落到 <html>（与 index.html 的静态属性一致） */
   function initTheme(): void {
-    applyTheme(theme.value)
+    if (typeof document === 'undefined') return
+    document.documentElement.setAttribute('data-theme', 'light')
   }
-
-  watch(theme, (value) => applyTheme(value))
 
   /* ------------------------------- 侧栏 ------------------------------- */
 
@@ -106,8 +90,6 @@ export const useUiStore = defineStore('ui', () => {
 
   return {
     theme,
-    setTheme,
-    toggleTheme,
     initTheme,
     sidebarCollapsed,
     toggleSidebar,

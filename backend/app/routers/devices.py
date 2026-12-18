@@ -142,7 +142,6 @@ _attempts_by_user: dict[int, deque[float]] = {}
 _pair_starts_by_hw: dict[str, deque[float]] = {}
 #: 轮询凭证不匹配的**日志**闸门（不是请求闸门）。键是 hardware_id，每分钟最多 1 条。
 #: 只压日志，不压请求：盒子本来就每 2 秒轮一次，给这条接口限流会把正常配对一起打死。
-_MAX_POLL_MISMATCH_LOGS_PER_MIN = 1.0
 _poll_mismatch_logs: dict[str, deque[float]] = {}
 
 # 关于"猜配对码"，实际设防的是这三样，别在别处再脑补第四样：

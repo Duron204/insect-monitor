@@ -4,6 +4,7 @@ import type {
   LoginPayload,
   LoginResponse,
   MessageResponse,
+  PasswordChangeResponse,
   UserOut
 } from '@/types'
 
@@ -24,8 +25,11 @@ export function me(): Promise<UserOut> {
   return get<UserOut>('/auth/me')
 }
 
-export function changePassword(oldPassword: string, newPassword: string): Promise<MessageResponse> {
-  return post<MessageResponse>('/auth/password', {
+export function changePassword(
+  oldPassword: string,
+  newPassword: string
+): Promise<PasswordChangeResponse> {
+  return post<PasswordChangeResponse>('/auth/password', {
     old_password: oldPassword,
     new_password: newPassword
   })

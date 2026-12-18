@@ -49,7 +49,7 @@ import 'element-plus/es/components/table-column/style/css'
 import 'element-plus/es/components/tabs/style/css'
 import 'element-plus/es/components/tag/style/css'
 import 'element-plus/es/components/tooltip/style/css'
-import '@/styles/element-dark.scss'
+import '@/styles/element-plus.scss'
 import '@/styles/base.scss'
 import '@/styles/refresh.scss'
 
@@ -73,7 +73,7 @@ app.use(router)
 // 注意：正因为不做全量注册，Element Plus 的样式也只能按需引入（见文件顶部的 import）。
 app.use(ElLoading)
 
-// 主题必须在挂载前落到 <html data-theme>，避免首屏闪白
+// 挂载前把 <html data-theme="light"> 落定（与 index.html 静态属性、浅色令牌一致）
 const ui = useUiStore()
 ui.initTheme()
 

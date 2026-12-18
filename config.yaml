@@ -43,7 +43,8 @@ local_camera:
   width: 1280
   height: 720
   interval_min: 30         # 定时抓拍间隔；0 = 只在页面手动抓拍
-  conf: 0.25               # 留空/0 则沿用 inference.conf
+  # 留空/null 则沿用 inference.conf / inference.iou；0 是合法值（保留全部检测）
+  conf: 0.25
   iou: 0.5
   warmup_frames: 5         # 丢弃前几帧，等自动曝光稳定
   simulated_dir: backend/data/species_samples/insect  # simulated 用：循环读该目录的图片（无摄像头时演示）
@@ -107,21 +108,18 @@ security:
   signature_window_s: 300   # 签名时间戳容差（秒），盒子时钟偏差大时调大
 
 # LoRa 兜底链路（默认关闭；设备到货后再打开）
+# 本仓库只保留接收端接口：POST /api/lora/detection 与 GET /api/lora/link。
+# 设备侧编解码/发送端不在本仓库。token 必填：留空时投递接口返回 503（不会匿名放行）。
 lora:
   enabled: false
-  port: /dev/ttyAMA0
-  baudrate: 9600
-  address: 1
   token: ""
-  ack_timeout_s: 2.0
-  max_retries: 3
 
-# 环境监测（默认关闭；sensor: mock 可在无硬件时联调）
+# 环境监测（默认关闭；sensor: mock 可在无硬件时联调，sht31 为真机传感器）
+# device_id 指向的设备不存在时，采样会以无归属设备（device_id=NULL）记录，不再因外键失败。
 environment:
   enabled: false
-  sensor: mock
+  sensor: mock             # mock | sht31
   i2c_bus: 1
   address: 0x44
   sample_interval_s: 30
-  stale_after_s: 600
   device_id: 1

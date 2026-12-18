@@ -74,3 +74,4 @@ export async function downloadReport(id: number, format: ReportFormat): Promise<
 }
 
 /** 报告预览：html 直接在浏览器新窗口打开，xlsx/docx 交给下载 */
+

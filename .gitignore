@@ -37,3 +37,6 @@ htmlcov/
 
 # 单一构建产物：不再生成 dist-edge（运行期 __EDGE__ 决定页面集合）
 vue-frontend/dist-edge/
+
+# 模型切换/配置写回时的同目录临时文件
+*.switching
