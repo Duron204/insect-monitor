@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from ..config import Settings
 from ..deps import get_current_user, get_db, get_settings, require_center
 from ..models import User, utcnow
-from ..services import audit, throttle
+from ..services import throttle
 from ..schemas import (
     AvatarOut,
     MessageOut,
@@ -189,22 +189,16 @@ def login(
         )
     user = db.scalar(select(User).where(User.username == payload.username))
     if user is None or not user.is_active:
-        # 失败也记：连续失败的来源 IP 是排查暴力破解的第一手证据。
-        # 只记用户名，不记口令（哪怕明文只存在于请求体里，也不该落到日志）。
         _note_fail(ip, payload.username)
-        audit.record_safe(db, "login_failed", actor_name=payload.username, target=f"ip={ip}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_BAD_CREDENTIALS)
 
     if not verify_password(payload.password, user.password_hash):
         _note_fail(ip, payload.username)
-        audit.record_safe(db, "login_failed", actor_name=payload.username, target=f"ip={ip}")
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=_BAD_CREDENTIALS)
 
     user.last_login_at = utcnow()
     db.commit()
     db.refresh(user)
-    # 审计走独立事务：放在业务 commit 之后，避免业务失败却留下"已登录"记录
-    audit.record_safe(db, "login", actor=user, target=f"ip={ip}")
     return _to_token_out(user, settings)
 
 

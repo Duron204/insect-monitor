@@ -82,7 +82,7 @@ cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
 | `vue-frontend/` | Vue 3 前端；`dist` 由后端托管 |
 | `deploy/` | 树莓派安装脚本、systemd、`config.pi.yaml` |
 | `scripts/` | 上机预检与发布打包脚本 |
-| `tests/` | pytest 离线回归：配置/限流、API 冒烟、LoRa、模型切换、环境采样、设备上报与告警旁路、边缘代理上报语义、审计哈希链；`manual_smoke.py` 需先启动服务 |
+| `tests/` | pytest 离线回归：配置/限流、API 冒烟、LoRa、模型切换、环境采样、设备上报与告警旁路、边缘代理上报语义；`manual_smoke.py` 需先启动服务 |
 | `docs/` | [模块地图](docs/模块地图.md)、[部署文档](docs/部署文档.md) 与项目预览图 |
 | `weights/` | 模型权重（`.pt` / `.onnx`），不进 git，随 Releases / 离线包分发 |
 | `datasets/` | 训练/验证数据，约 1.3 GB，不分发 |
@@ -105,7 +105,7 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 
 ## 5. 已知边界（如实说明）
 
-- 没有区块链、没有任务存证/对外验真；只保留内部审计哈希链，供管理员查操作记录。
+- 没有区块链、没有任务存证/对外验真，也没有操作审计日志；系统只做识别与监测。
 - 识别只覆盖训练过的类；闭集模型会把未知虫种归到最像的一类并标 `uncertain`，不保证分类正确。
 - 遮挡、粘连时计数会偏少，系统只提示质量，不硬修图。
 - LoRa 仅保留接收端接口（`POST /api/lora/detection` 需 `lora.enabled=true` 且带 `X-LoRa-Token`；`GET /api/lora/link` 需登录），设备侧编解码/发送端不在本仓库；温湿度默认关闭（支持 `mock` / `sht31`，BME280 尚未实现）。

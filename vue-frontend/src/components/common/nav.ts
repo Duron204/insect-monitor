@@ -67,13 +67,6 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ['center']
   },
   {
-    name: 'audit',
-    title: '审计日志',
-    icon: 'Document',
-    hint: '操作留痕 · 哈希链校验',
-    roles: ['center']
-  },
-  {
     name: 'device',
     title: '设备状态',
     icon: 'Monitor',

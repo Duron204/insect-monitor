@@ -5,7 +5,7 @@ import type { AlertOut, AlertRulesOut } from '@/types'
  * 告警中心接口。
  *
  * 规则本身在 `backend/app/data/alert_rules.yaml` —— 前端只**查看**、不在页面上改：
- * 阈值属于生产参数，放在文件里可审计、可版本对比，比塞进界面更稳妥
+ * 阈值属于生产参数，放在文件里便于追溯、可版本对比，比塞进界面更稳妥
  * （这是后端刻意的设计决定，页面上也如实这么写）。
  */
 

@@ -5,7 +5,6 @@
 
 export * from './client'
 export * as alertsApi from './alerts'
-export * as auditApi from './audit'
 export * as authApi from './auth'
 export * as detectionApi from './detection'
 export * as environmentApi from './environment'

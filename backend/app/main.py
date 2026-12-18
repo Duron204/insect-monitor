@@ -37,7 +37,6 @@ from .db import add_missing_columns, apply_migrations, create_all, init_engine, 
 from .media_guard import TaskMediaGuard
 from .routers import alerts as alerts_router
 from .routers import environment as environment_router
-from .routers import audit as audit_router
 from .routers import auth as auth_router
 from .routers import detection as detection_router
 from .routers import devices as devices_router
@@ -671,7 +670,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 绑定设备（账号下的树莓派）：配对码绑定、结果查询、实时画面。
     # 里面既有面向盒子的匿名接口，也有面向用户的登录接口，见该模块 docstring。
     app.include_router(devices_router.router, prefix="/api")
-    app.include_router(audit_router.router, prefix="/api")
     # 主机状态（「设备状态」页）—— 与不鉴权的 /api/health 分开，见 routers/system.py
     app.include_router(system_router.router, prefix="/api")
     app.include_router(lora_router.router, prefix="/api")

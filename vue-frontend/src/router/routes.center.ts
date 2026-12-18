@@ -64,14 +64,6 @@ export const centerRoutes: RouteRecordRaw[] = [
         meta: { title: '我的设备', icon: 'Devices' }
       },
       {
-        // 审计日志：登录/删任务/导出报告/绑定设备都会记一条，哈希链可当场校验。
-        // 演示时故意改库里一条记录，刷新这一页会立刻显示「链已断」。
-        path: 'audit',
-        name: 'audit',
-        component: () => import('@/views/AuditView.vue'),
-        meta: { title: '审计日志', icon: 'Document' }
-      },
-      {
         // 从列表点进来的详情页，**不进侧栏**（侧栏高亮靠 route.name）
         path: 'devices/:id',
         name: 'device-detail',

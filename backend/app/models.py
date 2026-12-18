@@ -465,38 +465,6 @@ class Species(Base):
         return f"<Species {self.class_id} {self.zh_name}>"
 
 
-class AuditLog(Base):
-    """操作审计日志（哈希链）：谁、什么时候、对什么做了什么。
-
-    单条记录防不住数据库管理员删改，所以每条都带 `prev_hash` -> `entry_hash`
-    的链式哈希。删一条会让后面所有 entry_hash 对不上，整段删掉会让链头
-    对不上 —— 想瞒过去就得同时改掉整个库里的后续记录。
-
-    `actor_id` 用 SET NULL：账号注销不该抹掉"这个人做过这件事"的记录，
-    `actor_name` 留一份当时的用户名快照。
-    """
-
-    __tablename__ = "audit_log"
-    __table_args__ = (
-        Index("ix_audit_ts", "ts"),
-        Index("ix_audit_entry_hash", "entry_hash", unique=True),
-    )
-
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    ts: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
-    actor_id: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
-    )
-    actor_name: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    action: Mapped[str] = mapped_column(String(48), nullable=False)
-    target: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    detail: Mapped[str | None] = mapped_column(Text, nullable=True)
-    prev_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    entry_hash: Mapped[str] = mapped_column(String(64), nullable=False)
-    entry_schema: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
-
-
-
 class EnvironmentRecord(Base):
     """环境采样（温/湿/气压）。
 

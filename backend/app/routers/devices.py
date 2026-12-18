@@ -87,7 +87,6 @@ from ..security import (
     verify_pairing_secret,
 )
 from ..services.device_ingest import ingest_device_task
-from ..services import audit
 from ..services.ownership import owner_scope
 from ..services.presence import is_online, touch_device
 from ..services.storage import sign_task_media_fields
@@ -614,7 +613,7 @@ def bind_device(
     token = new_device_token()
     # 条件 UPDATE：两个并发 bind 只有第一个能把 PENDING 改成 ACTIVE。
     # 早先是"读出来、逐字段改、commit"，后提交者会覆盖前者的 owner，
-    # 先返回 200 的用户实际失去设备，审计却留下两条成功记录。
+    # 先返回 200 的用户实际失去设备。
     claimed = db.execute(
         update(Device)
         .where(
@@ -645,17 +644,8 @@ def bind_device(
             status_code=status.HTTP_409_CONFLICT,
             detail="该设备刚刚已被其他账号绑定，请刷新后重试",
         )
-    # 先提交业务写（条件 UPDATE 已持有 SQLite 写锁），再落审计：
-    # 审计走自己的独立写事务，若此时本会话还攥着未提交写事务，两边会互相等锁。
     db.commit()
     db.refresh(device)
-    audit.record_safe(
-        db,
-        "device_bind",
-        actor=user,
-        target=f"device:{device.id}",
-        detail={"hardware_id": device.hardware_id, "name": device.name},
-    )
 
     _clear_bucket(_attempts_by_user, user.id)
     return _to_out(device, _hub(request), now)
@@ -782,16 +772,8 @@ def unbind_device(
     device.pairing_secret_hash = None
     device.pending_token_secret_hash = None
     device.last_seen_at = None
-    # 先提交业务写，再落审计（独立事务）：业务 commit 失败时不会留下"已解绑"的假审计
     db.commit()
     db.refresh(device)
-    audit.record_safe(
-        db,
-        "device_unbind",
-        actor=user,
-        target=f"device:{device.id}",
-        detail={"hardware_id": device.hardware_id, "name": device.name},
-    )
 
     hub = _hub(request)
     if hub is not None:

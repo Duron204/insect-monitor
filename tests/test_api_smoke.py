@@ -80,9 +80,9 @@ def test_authenticated_empty_stats_and_tasks(client: TestClient) -> None:
     assert body.get("items") == []
 
 
-def test_delete_task_commits_then_writes_audit(client: TestClient) -> None:
-    """删除任务：业务先 commit，再在独立事务写审计（链上不能先有“已删除”假记录）。"""
-    from app.models import AuditLog, Task, TaskMode, TaskStatus, utcnow
+def test_delete_task_removes_record(client: TestClient) -> None:
+    """删除任务：归属校验通过后删除任务行并返回 204。"""
+    from app.models import Task, TaskMode, TaskStatus, utcnow
 
     token = _register_and_login(client)
     headers = {"Authorization": f"Bearer {token}"}
@@ -109,16 +109,6 @@ def test_delete_task_commits_then_writes_audit(client: TestClient) -> None:
     db = client.app.state.session_factory()
     try:
         assert db.get(Task, task_id) is None
-        row = (
-            db.query(AuditLog)
-            .filter_by(action="task_delete", target=f"task:{task_id}")
-            .one_or_none()
-        )
-        assert row is not None
-        # 审计链仍然完整
-        from app.services import audit as audit_service
-
-        assert audit_service.verify(db)["ok"] is True
     finally:
         db.close()
 

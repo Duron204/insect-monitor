@@ -40,8 +40,7 @@ const PAGE_SUB: Record<string, string> = {
   models: '模型注册 · 切换与对比',
   species: '识别对象 · 防治要点',
   devices: '已绑定树莓派 · 实时画面',
-  device: '本机运行状态',
-  audit: '操作留痕 · 哈希链校验'
+  device: '本机运行状态'
 }
 
 const pageSub = computed(() => {

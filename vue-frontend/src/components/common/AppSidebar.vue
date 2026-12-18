@@ -201,18 +201,6 @@ function go(name: string): void {
                 stroke-linecap="round"
               />
             </svg>
-            <!-- 文档 + 勾选线条：审计日志页（操作记录与哈希链校验） -->
-            <svg v-else-if="item.icon === 'Document'" viewBox="0 0 20 20" width="17" height="17">
-              <path
-                d="M4.4 2.8h7.2l4 4v10.4H4.4z"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.5"
-                stroke-linejoin="round"
-              />
-              <path d="M11.4 3v4.2h4.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-              <path d="M6.8 10.6h6.4M6.8 13.2h4.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
-            </svg>
             <svg v-else viewBox="0 0 20 20" width="17" height="17">
               <circle cx="10" cy="10" r="2.6" fill="none" stroke="currentColor" stroke-width="1.5" />
               <path

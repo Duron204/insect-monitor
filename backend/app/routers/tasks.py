@@ -15,7 +15,6 @@ from ..deps import get_current_user, get_db, get_settings, require_center
 from ..models import Detection as DetectionRow
 from ..models import Device, DeviceStatus, Species, Task, User
 from ..schemas import DetectionOut, Page, TaskDetailOut, TaskOut
-from ..services import audit
 from ..services.ownership import owned_or_404, owner_scope
 from ..services.report import build_report
 from ..services.storage import (
@@ -186,18 +185,8 @@ def delete_task(
     """
     task = _visible_task(db, task_id, user)
     settings: Settings = request.app.state.settings
-    # 先记快照，再删库：审计在独立事务里落盘，必须等业务 commit 成功后再写，
-    # 否则业务失败会在链上留下"已删除"的假记录。
-    detail = {"mode": task.mode, "status": task.status, "source_name": task.source_name}
     db.delete(task)          # 明细由 cascade 一起删除
     db.commit()
-    audit.record_safe(
-        db,
-        "task_delete",
-        actor=user,
-        target=f"task:{task_id}",
-        detail=detail,
-    )
     # 先从库里删掉再删目录：反过来的话，remove_task_dir 失败会留下一条
     # 指向已经不存在产物的任务（磁盘泄漏变成数据不一致）。
     remove_task_dir(settings, task_id)
@@ -259,14 +248,6 @@ def download_report(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="报告文件未生成"
         )
-
-    audit.record_safe(
-        db,
-        "report_export",
-        actor=user,
-        target=f"task:{task_id}",
-        detail={"format": format, "bytes": path.stat().st_size},
-    )
 
     return FileResponse(
         path,

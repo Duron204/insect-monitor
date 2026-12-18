@@ -149,7 +149,7 @@ def add_missing_columns() -> list[str]:
 
 #: 当前代码期望的 schema 版本，存在 SQLite 的 `PRAGMA user_version` 里。
 #: 0 = 老库（只有 create_all/add_missing_columns 管过），由下面的迁移补到 1。
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 #: 每一版需要执行的 DDL，**必须全部幂等**（IF NOT EXISTS / IF EXISTS）：
 #: 迁移失败时只记日志不记账，下次启动会原样重跑；所以重跑必须无害。
@@ -182,6 +182,11 @@ _SCHEMA_MIGRATIONS: dict[int, tuple[str, ...]] = {
 _SCHEMA_MIGRATIONS[5] = (
     "DROP TABLE IF EXISTS evidence",
     "DROP TABLE IF EXISTS evidence_anchor",
+)
+
+_SCHEMA_MIGRATIONS[6] = (
+    # 操作审计日志功能已整体移除：老库里的表一并清掉
+    "DROP TABLE IF EXISTS audit_log",
 )
 
 

@@ -8,7 +8,7 @@
  *
  * 设计上两点刻意：
  *  1. 规则只**展示**、不在页面上改：阈值属于生产参数，放在
- *     `backend/app/data/alert_rules.yaml` 里可审计、可版本对比。
+ *     `backend/app/data/alert_rules.yaml` 里便于追溯、可版本对比。
  *  2. 列表默认只看"未确认"，因为告警页面最常用的动作就是处理掉它。
  */
 import { computed, onMounted, ref } from 'vue'
@@ -236,7 +236,7 @@ onMounted(() => {
       </header>
       <p class="alerts-view__rules-note">
         规则定义在 <code>backend/app/data/alert_rules.yaml</code>，每次任务完成后评估一次。
-        阈值属于生产参数，因此<b>只在这里查看、不在网页上修改</b> —— 放在文件里可审计、可版本对比。
+        阈值属于生产参数，因此<b>只在这里查看、不在网页上修改</b> —— 放在文件里便于追溯、可版本对比。
         文案里的 <code>{value}</code> 会在实际报警时替换为实测值。
       </p>
       <ul v-if="rules && rules.rules.length" class="alerts-view__rule-list">
