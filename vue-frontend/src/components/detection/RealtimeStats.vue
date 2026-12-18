@@ -174,8 +174,9 @@ const elapsedText = computed(() => {
 .stats {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--ip-radius-lg);
 
   &__head {
     display: flex;
@@ -207,14 +208,14 @@ const elapsedText = computed(() => {
   &__hero-item {
     display: flex;
     flex-direction: column;
-    padding: 8px 10px;
+    padding: 10px 12px;
     border: 1px solid var(--ip-line);
-    border-radius: var(--ip-radius-sm);
+    border-radius: 12px;
     background: var(--ip-panel-2);
   }
 
   &__hero-item--primary {
-    border-color: var(--ip-primary-line);
+    border-color: transparent;
     background: var(--ip-primary-weak);
   }
 
@@ -224,8 +225,9 @@ const elapsedText = computed(() => {
   }
 
   &__hero-value {
-    font-size: 26px;
-    font-weight: 600;
+    font-size: 27px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
     line-height: 1.15;
     color: var(--ip-text);
   }
@@ -304,8 +306,8 @@ const elapsedText = computed(() => {
 
   &__row-bar {
     display: block;
-    height: 4px;
-    border-radius: 2px;
+    height: 5px;
+    border-radius: 999px;
     background: var(--ip-panel-3);
     overflow: hidden;
   }
@@ -313,8 +315,8 @@ const elapsedText = computed(() => {
   &__row-bar-fill {
     display: block;
     height: 100%;
-    background: var(--ip-primary);
-    border-radius: 2px;
+    background: var(--ip-primary-grad);
+    border-radius: 999px;
   }
 
   &__row-count {

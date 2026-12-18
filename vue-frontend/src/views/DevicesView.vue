@@ -128,6 +128,11 @@ onBeforeUnmount(() => {
         :device="device"
         @open="openDevice"
       />
+      <button class="devices__add" type="button" aria-label="绑定新设备" @click="pairing = true">
+        <span class="devices__add-icon" aria-hidden="true">+</span>
+        <span class="devices__add-title">绑定新设备</span>
+        <span class="devices__add-hint">输入盒子终端上的 6 位配对码</span>
+      </button>
     </section>
 
     <section v-else-if="!store.loading" class="devices__empty ip-panel">
@@ -156,8 +161,8 @@ onBeforeUnmount(() => {
 .devices {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 14px 16px 16px;
+  gap: 18px;
+  padding: 18px 28px 28px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -172,9 +177,10 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
-    padding: 12px 16px;
+    padding: 16px 20px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__identity {
@@ -193,11 +199,14 @@ onBeforeUnmount(() => {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 10px 12px;
+    padding: 14px 16px;
     font-size: var(--ip-fs-sm);
     line-height: 1.7;
     color: var(--ip-text);
-    border-left: 3px solid var(--ip-warn);
+    border-color: var(--ip-warn-line);
+    border-left: 4px solid var(--ip-warn);
+    border-radius: var(--ip-radius-lg);
+    background: linear-gradient(180deg, rgba(240, 160, 32, 0.1), rgba(240, 160, 32, 0.04));
   }
 
   &__knock-dot {
@@ -238,32 +247,89 @@ onBeforeUnmount(() => {
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 18px;
+  }
+
+  &__add {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 196px;
+    padding: 18px;
+    background: var(--ip-panel-2);
+    border: 1.5px dashed var(--ip-line-strong);
+    border-radius: var(--ip-radius-lg);
+    color: var(--ip-text-2);
+    cursor: pointer;
+    transition:
+      border-color var(--ip-dur-fast) var(--ip-ease),
+      background var(--ip-dur-fast) var(--ip-ease),
+      transform var(--ip-dur-fast) var(--ip-ease);
+
+    &:hover {
+      border-color: var(--ip-primary);
+      background: var(--ip-primary-weak);
+      transform: translateY(-2px);
+    }
+  }
+
+  &__add-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    margin-bottom: 4px;
+    border-radius: 50%;
+    background: var(--ip-panel);
+    border: 1px solid var(--ip-line);
+    color: var(--ip-primary-hover);
+    font-size: 24px;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow: var(--ip-shadow-sm);
+  }
+
+  &__add-title {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--ip-text);
+  }
+
+  &__add-hint {
+    font-size: 12px;
+    color: var(--ip-text-3);
   }
 
   &__empty {
-    padding: 12px 24px 28px;
+    padding: 20px 24px 28px;
+    border-radius: var(--ip-radius-lg);
 
     :deep(.empty-state) {
-      min-height: 260px;
-      padding: 32px 12px 8px;
+      min-height: 230px;
+      padding: 28px 12px 8px;
     }
   }
 
   &__steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 10px;
-    margin: 4px 0 0;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--ip-line);
+    gap: 12px;
+    margin: 8px 0 0;
+    padding: 18px 0 0;
+    border-top: 1px solid var(--ip-line-soft);
     list-style: none;
 
     li {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--ip-panel-2);
       font-size: 12.5px;
       line-height: 1.6;
-      color: var(--ip-text-3);
+      color: var(--ip-text-2);
     }
   }
 

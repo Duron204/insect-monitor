@@ -242,8 +242,8 @@ onMounted(() => {
 .models-view {
   display: flex;
   flex-direction: column;
-  gap: var(--ip-gap);
-  padding: 14px 16px 16px;
+  gap: 18px;
+  padding: 18px 28px 28px;
   > * {
     width: 100%;
     max-width: 1600px;
@@ -266,9 +266,18 @@ onMounted(() => {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 14px;
     flex-wrap: wrap;
-    padding: 12px;
+    padding: 20px 22px;
+    border-radius: var(--ip-radius-lg);
+    background:
+      radial-gradient(60% 120% at 100% 0%, rgba(15, 149, 95, 0.07) 0%, transparent 70%),
+      var(--ip-panel);
+  }
+
+  &__head-left .ip-section-title {
+    font-size: 18px;
+    font-weight: 750;
   }
 
   &__head-left {
@@ -288,7 +297,7 @@ onMounted(() => {
     flex-wrap: wrap;
     align-items: center;
     gap: 6px;
-    margin-top: 4px;
+    margin-top: 8px;
   }
 
   &__warn {
@@ -300,7 +309,8 @@ onMounted(() => {
   &__group {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 12px;
+    margin-top: 4px;
   }
 
   &__group-head {
@@ -310,8 +320,9 @@ onMounted(() => {
   }
 
   &__group-title {
-    font-size: var(--ip-fs-md);
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
     color: var(--ip-text);
   }
 
@@ -348,10 +359,10 @@ onMounted(() => {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 12px;
-    background: var(--ip-panel);
+    padding: 14px 16px;
+    background: linear-gradient(180deg, rgba(240, 160, 32, 0.1), rgba(240, 160, 32, 0.04));
     border: 1px solid var(--ip-warn-line);
-    border-radius: var(--ip-radius);
+    border-radius: var(--ip-radius-lg);
   }
 
   &__banner-icon {
@@ -385,8 +396,13 @@ onMounted(() => {
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(288px, 1fr));
-    gap: var(--ip-gap);
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: 18px;
+  }
+
+  /* 单个模型时不让卡片无限拉宽；2 个以上时自然平分整行 */
+  &__grid > * {
+    max-width: 760px;
   }
 }
 </style>

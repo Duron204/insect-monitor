@@ -271,7 +271,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: var(--ip-gap);
+  padding: 18px 28px 28px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;

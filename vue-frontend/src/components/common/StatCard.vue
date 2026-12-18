@@ -50,94 +50,123 @@ const displayValue = computed(() => {
 </template>
 
 <style scoped lang="scss">
+/* 指标卡：圆角白卡 + 大号数字；强调卡用主色渐变成为视觉焦点 */
 .stat-card {
   position: relative;
-  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 116px;
+  padding: 18px 20px;
   background: var(--ip-panel);
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
-  /* 克制：细边框 + 微弱内阴影，不做彩色大渐变 */
-  box-shadow: var(--ip-inner);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
+  overflow: hidden;
+  transition:
+    transform var(--ip-dur-fast) var(--ip-ease),
+    box-shadow var(--ip-dur-fast) var(--ip-ease),
+    border-color var(--ip-dur-fast) var(--ip-ease);
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--ip-primary-line);
+    box-shadow: var(--ip-shadow-md);
+  }
 
   &__label {
-    font-size: var(--ip-fs-xs);
-    letter-spacing: 0.04em;
-    color: var(--ip-text-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+    color: var(--ip-text-3);
   }
 
   &__value-row {
     display: flex;
     align-items: baseline;
-    gap: 4px;
-    margin-top: 4px;
-    min-height: 30px;
+    gap: 6px;
+    margin-top: 8px;
+    min-height: 38px;
   }
 
   &__value {
-    font-size: 24px;
-    line-height: 1.15;
-    font-weight: 600;
+    font-family: var(--ip-font);
+    font-variant-numeric: tabular-nums;
+    font-size: 34px;
+    line-height: 1.05;
+    font-weight: 750;
     color: var(--ip-text);
-    letter-spacing: -0.01em;
+    letter-spacing: -0.03em;
   }
 
   &__unit {
-    font-size: var(--ip-fs-xs);
+    font-size: 12.5px;
     color: var(--ip-text-3);
   }
 
   &__hint {
-    margin-top: 2px;
-    font-size: var(--ip-fs-xs);
+    margin-top: 6px;
+    font-size: 12px;
     color: var(--ip-text-3);
   }
 
   &__skeleton {
     display: inline-block;
     width: 64px;
-    height: 22px;
-    border-radius: 4px;
+    height: 26px;
+    border-radius: 8px;
     background: var(--ip-panel-3);
   }
 
   &--emphasis {
-    border-color: var(--ip-primary-line);
-
-    .stat-card__value {
-      color: var(--ip-primary-hover);
-      font-size: 28px;
-    }
+    border-color: transparent;
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.22) 0%, transparent 55%),
+      var(--ip-primary-grad);
+    box-shadow: 0 14px 30px -14px var(--ip-primary-glow);
 
     &::after {
       content: '';
       position: absolute;
-      left: 0;
-      top: 10px;
-      bottom: 10px;
-      width: 3px;
-      border-radius: 0 2px 2px 0;
-      background: var(--ip-primary);
+      right: -30px;
+      bottom: -46px;
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      border: 22px solid rgba(255, 255, 255, 0.09);
+      pointer-events: none;
+    }
+
+    &:hover {
+      border-color: transparent;
+      box-shadow: 0 18px 36px -14px var(--ip-primary-glow);
+    }
+
+    .stat-card__label,
+    .stat-card__hint,
+    .stat-card__unit {
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .stat-card__value {
+      color: #ffffff;
+    }
+
+    .stat-card__skeleton {
+      background: rgba(255, 255, 255, 0.25);
     }
   }
 
-  &--warn {
-    border-color: var(--ip-warn-line);
-
-    .stat-card__value {
-      color: var(--ip-warn);
-    }
+  &--warn .stat-card__value {
+    color: var(--ip-warn);
   }
 
-  &--info {
-    .stat-card__value {
-      color: var(--ip-info);
-    }
+  &--info .stat-card__value {
+    color: var(--ip-info);
   }
 
-  &--primary {
-    .stat-card__value {
-      color: var(--ip-primary-hover);
-    }
+  &--primary .stat-card__value {
+    color: var(--ip-primary);
   }
 }
 </style>

@@ -163,8 +163,9 @@ function applyPreset(conf: number, iou: number): void {
 .param-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 12px;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--ip-radius-lg);
 
   &__head {
     display: flex;
@@ -202,13 +203,16 @@ function applyPreset(conf: number, iou: number): void {
 
   &__preset {
     flex: 1 1 0;
-    padding: 4px 0;
+    padding: 5px 0;
     font-size: var(--ip-fs-xs);
+    font-weight: 500;
     border: 1px solid var(--ip-line);
-    border-radius: var(--ip-radius-sm);
-    background: transparent;
+    border-radius: 8px;
+    background: var(--ip-panel-2);
     color: var(--ip-text-2);
     cursor: pointer;
+    transition: background var(--ip-dur-fast) var(--ip-ease), border-color var(--ip-dur-fast) var(--ip-ease),
+      color var(--ip-dur-fast) var(--ip-ease);
 
     &:hover:not(:disabled) {
       border-color: var(--ip-primary-line);

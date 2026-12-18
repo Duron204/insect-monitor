@@ -50,8 +50,8 @@
   --el-border-color-dark: var(--ip-line-strong);
   --el-border-color-darker: var(--ip-line-strong);
   --el-border-color-hover: var(--ip-line-strong);
-  --el-border-radius-base: var(--ip-radius-sm);
-  --el-border-radius-small: 4px;
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
 
   /* 阴影 */
   --el-box-shadow: var(--ip-shadow-md);
@@ -150,6 +150,7 @@
 .el-select__wrapper {
   background-color: var(--ip-panel-2);
   box-shadow: 0 0 0 1px var(--ip-line) inset;
+  border-radius: 10px;
 }
 
 .el-input__wrapper.is-focus,
@@ -229,7 +230,7 @@
 
 /* ---- 标签 ---- */
 .el-tag {
-  border-radius: 4px;
+  border-radius: 999px;
   font-family: var(--ip-font);
 }
 
@@ -269,7 +270,7 @@
    原则：全部走既有令牌；只做"质感与反馈"，不改布局与信息结构。
    这一段影响全站每一个 ElButton / ElTabs / ElTag / 输入框聚焦态。 */
 
-/* ---- 主按钮：苔绿微渐变 + 悬停上浮 + 按压回位 ----
+/* ---- 主按钮：鲜绿微渐变 + 悬停上浮 + 按压回位 ----
    Element 默认是纯平色块，hover 只换底色。这里给"可按下"的物理感：
    渐变只有上下 6% 的明度差（避免变成糖果按钮），阴影一档很轻。
 
@@ -277,11 +278,12 @@
    本来就没有填充底，如果一起吃到这里的分支就会变成"绿底 + 绿字"（对比度约 1:1，
    文字等于消失）。这个坑在统计看板的「查看全部历史」上直接踩到过。 */
 .el-button--primary:not(.is-text):not(.is-link):not(.is-plain) {
-  background: linear-gradient(180deg, var(--ip-primary-hover), var(--ip-primary) 88%);
-  border-color: var(--ip-primary-active);
+  background: linear-gradient(180deg, #16a76b, var(--ip-primary) 90%);
+  border-color: var(--ip-primary);
+  color: #fff;
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.09) inset,
-    0 1px 2px rgba(6, 10, 8, 0.28);
+    0 1px 0 rgba(255, 255, 255, 0.18) inset,
+    0 4px 12px -4px var(--ip-primary-glow);
   transition:
     transform var(--ip-dur-fast) var(--ip-ease),
     box-shadow var(--ip-dur-fast) var(--ip-ease),
@@ -289,18 +291,19 @@
 
   &:hover,
   &:focus-visible {
-    background: linear-gradient(180deg, var(--ip-primary-hover), var(--ip-primary) 88%);
-    filter: brightness(1.05);
+    background: linear-gradient(180deg, #1bb878, var(--ip-primary-hover) 90%);
+    border-color: var(--ip-primary-hover);
+    filter: none;
     transform: translateY(-1px);
     box-shadow:
-      0 1px 0 rgba(255, 255, 255, 0.12) inset,
-      0 3px 8px var(--ip-primary-glow);
+      0 1px 0 rgba(255, 255, 255, 0.2) inset,
+      0 8px 18px -6px var(--ip-primary-glow);
   }
 
   &:active {
     transform: translateY(0);
-    filter: brightness(0.96);
-    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+    filter: brightness(0.97);
+    box-shadow: 0 2px 6px -2px var(--ip-primary-glow);
   }
 }
 

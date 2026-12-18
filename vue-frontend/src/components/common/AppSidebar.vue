@@ -50,14 +50,14 @@ function go(name: string): void {
         <path
           d="M12 21c0-5 1.5-9 6-12M12 21c0-5-1.5-9-6-12M12 21v-6"
           fill="none"
-          stroke="var(--ip-primary)"
+          stroke="currentColor"
           stroke-width="1.6"
           stroke-linecap="round"
         />
         <path
           d="M12 9c2.6 0 4.6-1.6 5.4-4.2C14.6 4 12.6 5.6 12 8.2M12 9C9.4 9 7.4 7.4 6.6 4.8 9.4 4 11.4 5.6 12 8.2"
           fill="none"
-          stroke="var(--ip-primary)"
+          stroke="currentColor"
           stroke-width="1.4"
           stroke-linecap="round"
         />
@@ -241,55 +241,71 @@ function go(name: string): void {
   width: var(--ip-sidebar-w);
   flex: 0 0 auto;
   background: var(--ip-panel);
+  color: var(--ip-text);
   border-right: 1px solid var(--ip-line);
   transition: width var(--ip-dur) var(--ip-ease);
   overflow: hidden;
 
   &--collapsed {
     width: var(--ip-sidebar-w-collapsed);
+
+    .app-sidebar__brand {
+      justify-content: center;
+      padding: 0;
+    }
+
+    .app-sidebar__item {
+      justify-content: center;
+      padding: 10px 0;
+    }
+
+    .app-sidebar__list {
+      padding: 14px 10px;
+    }
+  }
+
+  &__brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    height: var(--ip-header-h);
+    padding: 0 18px;
+    border-bottom: 1px solid var(--ip-line-soft);
+    flex: 0 0 auto;
   }
 
   &__brand-mark {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
+    width: 38px;
+    height: 38px;
     flex: 0 0 auto;
-    border-radius: 10px;
-    background: var(--ip-brand-tile);
-    border: 1px solid var(--ip-primary-line);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      0 6px 16px -10px var(--ip-primary-glow);
-  }
-
-  &__brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    height: var(--ip-header-h);
-    padding: 0 16px;
-    border-bottom: 1px solid var(--ip-line);
-    flex: 0 0 auto;
+    border-radius: 12px;
+    color: #ffffff;
+    background: var(--ip-primary-grad);
+    border: none;
+    box-shadow: 0 8px 18px -8px var(--ip-primary-glow);
   }
 
   &__brand-text {
     display: flex;
     flex-direction: column;
-    line-height: 1.2;
+    line-height: 1.25;
     min-width: 0;
 
     strong {
-      font-size: var(--ip-fs-sm);
-      font-weight: 600;
+      font-size: 13.5px;
+      font-weight: 750;
+      letter-spacing: 0.005em;
       color: var(--ip-text);
       white-space: nowrap;
     }
 
     small {
-      font-size: var(--ip-fs-xs);
-      letter-spacing: 0.06em;
+      margin-top: 3px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
       color: var(--ip-text-3);
       white-space: nowrap;
     }
@@ -297,7 +313,7 @@ function go(name: string): void {
 
   &__list {
     flex: 1 1 auto;
-    padding: 12px 10px;
+    padding: 16px 12px;
     overflow-y: auto;
     overflow-x: hidden;
   }
@@ -306,58 +322,49 @@ function go(name: string): void {
     position: relative;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 11px;
     width: 100%;
-    margin: 2px 0;
-    padding: 10px 12px;
+    margin: 3px 0;
+    padding: 9px 10px;
     background: transparent;
     border: none;
-    border-radius: var(--ip-radius-sm);
+    border-radius: 12px;
     color: var(--ip-text-2);
     text-align: left;
     cursor: pointer;
     transition:
       background var(--ip-dur-fast) var(--ip-ease),
       color var(--ip-dur-fast) var(--ip-ease),
-      transform var(--ip-dur-fast) var(--ip-ease);
+      box-shadow var(--ip-dur-fast) var(--ip-ease);
 
     &:hover {
-      background: var(--ip-panel-2);
+      background: var(--ip-rail-hover);
       color: var(--ip-text);
-    }
 
-    /* 按压反馈：点下去轻微缩一下，给出"按到了"的手感 */
-    &:active {
-      transform: scale(0.98);
+      .app-sidebar__icon {
+        background: var(--ip-panel-3);
+        color: var(--ip-primary-hover);
+      }
     }
 
     &.is-active {
       background: var(--ip-primary-weak);
-      color: var(--ip-text);
+      color: var(--ip-primary-hover);
 
       .app-sidebar__title {
-        font-weight: 600;
+        font-weight: 700;
       }
-    }
 
-    /* 左侧指示条常驻但压扁，激活时展开 —— 高度方向的自然滑动，
-       比每次进出都凭空冒出/消失一根线更顺滑 */
-    &::before {
-      content: '';
-      position: absolute;
-      left: 0;
-      top: 7px;
-      bottom: 7px;
-      width: 3px;
-      border-radius: 0 2px 2px 0;
-      background: var(--ip-primary);
-      transform: scaleY(0);
-      transform-origin: center;
-      transition: transform var(--ip-dur) var(--ip-ease);
-    }
+      .app-sidebar__icon {
+        background: var(--ip-primary-grad);
+        color: #ffffff;
+        box-shadow: 0 6px 14px -6px var(--ip-primary-glow);
+      }
 
-    &.is-active::before {
-      transform: scaleY(1);
+      .app-sidebar__hint {
+        color: var(--ip-primary-hover);
+        opacity: 0.72;
+      }
     }
   }
 
@@ -365,16 +372,16 @@ function go(name: string): void {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
+    width: 32px;
+    height: 32px;
     flex: 0 0 auto;
-    color: inherit;
-    transition: color var(--ip-dur-fast) var(--ip-ease);
-  }
-
-  /* 悬停/激活时图标比文字先一步染上主色，导航的"指针感"更明确 */
-  &__item:hover &__icon,
-  &__item.is-active &__icon {
-    color: var(--ip-primary-hover);
+    border-radius: 9px;
+    background: transparent;
+    color: var(--ip-text-3);
+    transition:
+      background var(--ip-dur-fast) var(--ip-ease),
+      color var(--ip-dur-fast) var(--ip-ease),
+      box-shadow var(--ip-dur-fast) var(--ip-ease);
   }
 
   &__text {
@@ -386,47 +393,48 @@ function go(name: string): void {
 
   &__title {
     font-size: 13.5px;
-    font-weight: 500;
-    letter-spacing: 0.01em;
+    font-weight: 550;
+    letter-spacing: 0.005em;
     color: inherit;
   }
 
   &__hint {
-    font-size: 11.5px;
-    letter-spacing: 0.02em;
+    margin-top: 2px;
+    font-size: 11px;
+    letter-spacing: 0.01em;
     color: var(--ip-text-3);
+    opacity: 0.9;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 }
-/** 未确认告警数角标：小圆点 + 数字，收起侧栏时也显示 */
+
+/** 未确认告警数角标：收起侧栏时也显示 */
 .app-sidebar__badge {
   flex: 0 0 auto;
   margin-left: auto;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: var(--ip-danger);
-  color: var(--ip-text-inv);
-  font-size: var(--ip-fs-xs);
-  font-weight: 600;
-  line-height: 18px;
+  background: linear-gradient(135deg, #ff7a85, #ef5a6f);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
   text-align: center;
-  animation: ip-badge-pulse 2.4s var(--ip-ease) infinite;
+  box-shadow: 0 4px 10px -3px rgba(239, 90, 111, 0.55);
 }
 
-/* 告警角标脉冲：只在数字>0 时挂上；幅度刻意很小，是"呼吸"不是"闪烁" */
-@keyframes ip-badge-pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 0 0 rgba(217, 83, 79, 0);
-  }
-  50% {
-    box-shadow: 0 0 0 4px rgba(217, 83, 79, 0.18);
-  }
-}
-</style>
-
-
+.app-sidebar--collapsed .app-sidebar__badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  margin-left: 0;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 4px;
+  font-size: 10px;
+}</style>

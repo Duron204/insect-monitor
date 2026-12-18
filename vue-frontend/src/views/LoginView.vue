@@ -287,53 +287,49 @@ async function onRegister(): Promise<void> {
   <div class="login-view">
     <!-- 已有会话：不渲染表单，直接去 redirect/首页 -->
     <div v-if="!redirectingAway" class="login-view__shell">
-      <!-- 左侧品牌区：把原先"卡片悬在大片空黑里"的观感补上内容与信息，
-           让首屏就说清"这是什么、能做什么"（窄窗口会自然换行到表单上方） -->
+      <!-- 左侧品牌区：手绘田间监测插画 + 一句说明；浅雾绿底铺满半个视口 -->
       <aside class="login-view__hero">
-        <div class="login-view__brand">
-          <span class="login-view__brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="26" height="26">
-          <path
-            d="M16 29c0-7 2.2-12.6 8.4-16.8M16 29c0-7-2.2-12.6-8.4-16.8M16 29v-8.4"
-            fill="none"
-            stroke="var(--ip-primary)"
-            stroke-width="1.8"
-            stroke-linecap="round"
-          />
-          <path
-            d="M16 12.6c3.6 0 6.4-2.2 7.6-5.8-3.9-1.1-6.7 1.1-7.6 4.7M16 12.6c-3.6 0-6.4-2.2-7.6-5.8 3.9-1.1 6.7 1.1 7.6 4.7"
-            fill="none"
-            stroke="var(--ip-primary)"
-            stroke-width="1.6"
-            stroke-linecap="round"
-          />
-            </svg>
-          </span>
-          <div>
-            <h1 class="login-view__title">害虫与病虫害识别监测系统</h1>
-            <p class="login-view__subtitle">Pest &amp; Disease Recognition &amp; Monitoring</p>
+        <div class="login-view__hero-inner">
+          <div class="login-view__brand">
+            <span class="login-view__brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" width="26" height="26">
+                <path
+                  d="M16 29c0-7 2.2-12.6 8.4-16.8M16 29c0-7-2.2-12.6-8.4-16.8M16 29v-8.4"
+                  fill="none"
+                  stroke="var(--ip-primary)"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+                <path
+                  d="M16 12.6c3.6 0 6.4-2.2 7.6-5.8-3.9-1.1-6.7 1.1-7.6 4.7M16 12.6c-3.6 0-6.4-2.2-7.6-5.8 3.9-1.1 6.7 1.1 7.6 4.7"
+                  fill="none"
+                  stroke="var(--ip-primary)"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </span>
+            <div>
+              <h1 class="login-view__title">害虫与病虫害识别监测系统</h1>
+              <p class="login-view__subtitle">Pest &amp; Disease Recognition &amp; Monitoring</p>
+            </div>
           </div>
+
+          <div class="login-view__copy">
+            <h2 class="login-view__hero-title">一台树莓派，<em>看住一片田</em></h2>
+            <p class="login-view__hero-lead">田间自动抓拍识别，虫情、告警与记录集中在一处。</p>
+          </div>
+
+          <LoginHeroArt />
         </div>
-
-        <ul class="login-view__chips" aria-label="系统能力">
-          <li>15 类害虫</li>
-          <li>11 类玉米病害</li>
-          <li>本地 ONNX 推理</li>
-        </ul>
-
-        <LoginHeroArt />
-
-        <h2 class="login-view__hero-title">一台树莓派，<em>看住一片田</em></h2>
-        <ul class="login-view__hero-points">
-          <li>本机摄像头按间隔自动抓拍，<b>断网也能跑</b></li>
-          <li>ONNX 推理跑在树莓派 CPU 上，不需要额外显卡</li>
-          <li>历史记录 · 统计看板 · 报告导出（xlsx / docx / html / pdf）</li>
-          <li><b>防治建议</b>：检测后直接关联知识库中的症状与防治要点</li>
-        </ul>
-        <p class="login-view__hero-foot">采集 → 推理 → 看板，全部在同一台设备上完成</p>
       </aside>
 
       <div class="login-view__panel">
+        <div class="login-view__form-card">
+          <div class="login-view__form-head">
+            <h2>{{ activeTab === 'login' ? '欢迎回来' : '创建账号' }}</h2>
+            <p>{{ activeTab === 'login' ? '登录后进入监测工作台' : '注册后即可使用全部功能' }}</p>
+          </div>
         <ElTabs v-model="activeTab" class="login-view__tabs">
         <ElTabPane label="登录" name="login">
           <ElForm label-position="top" @submit.prevent="onLogin">
@@ -439,9 +435,7 @@ async function onRegister(): Promise<void> {
         />
       </div>
 
-      <p class="login-view__foot">
-        旧桌面端账号可直接用原用户名登录。
-      </p>
+        </div>
       </div>
     </div>
   </div>
@@ -450,203 +444,99 @@ async function onRegister(): Promise<void> {
 <style scoped lang="scss">
 .login-view {
   position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   min-height: 100vh;
-  padding: 24px;
-  /* 左上主色光晕之外，右下补一记对称的更淡光斑：让大面积底色有呼吸感，
-     但两处都只用 6-8% 透明度，仍然是"安静的数据台"而不是营销页 */
   background:
-    radial-gradient(46% 38% at 88% 94%, var(--ip-primary-weak) 0%, transparent 100%),
-    radial-gradient(120% 80% at 12% 8%, var(--ip-primary-weak) 0%, transparent 62%),
-    var(--ip-bg);
-
-  &__theme {
-    position: absolute;
-    right: 20px;
-    top: 18px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    padding: 0;
-    border: 1px solid var(--ip-line);
-    border-radius: 50%;
-    background: var(--ip-panel);
-    color: var(--ip-text-2);
-    cursor: pointer;
-    transition:
-      color var(--ip-dur-fast) var(--ip-ease),
-      border-color var(--ip-dur-fast) var(--ip-ease),
-      transform var(--ip-dur-fast) var(--ip-ease);
-
-    &:hover {
-      color: var(--ip-primary-hover);
-      border-color: var(--ip-primary-line);
-      transform: translateY(-1px);
-    }
-
-    &:active {
-      transform: translateY(0);
-    }
-
-    /* 日月切换时图标转半圈，给"模式切换"一个物理隐喻 */
-    svg {
-      transition: transform var(--ip-dur) var(--ip-ease);
-    }
-
-    &:hover svg {
-      transform: rotate(90deg);
-    }
-  }
+    radial-gradient(52% 46% at 8% 6%, rgba(27, 189, 124, 0.14) 0%, transparent 65%),
+    radial-gradient(42% 42% at 96% 96%, rgba(240, 160, 32, 0.1) 0%, transparent 68%),
+    linear-gradient(135deg, #f1fbf5 0%, #e9f7f0 48%, #f7fbf9 100%);
+  overflow-x: hidden;
 
   &__shell {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1.06fr) minmax(440px, 0.94fr);
     align-items: stretch;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 22px;
     width: 100%;
-    max-width: 908px;
+    min-height: 100vh;
     animation: ip-login-rise 0.42s var(--ip-ease) both;
   }
 
-  /* 进场：整体从下方 14px 淡入；表单卡片再晚 80ms，形成轻微的错峰层次 */
   &__hero {
-    animation: ip-login-rise 0.5s var(--ip-ease) 0.05s both;
-  }
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(30px, 4vw, 56px) clamp(28px, 4.5vw, 68px);
+    overflow: hidden;
 
-  &__panel {
-    animation: ip-login-rise 0.5s var(--ip-ease) 0.13s both;
-  }
-
-  @keyframes ip-login-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image: radial-gradient(rgba(15, 149, 95, 0.13) 1px, transparent 1px);
+      background-size: 26px 26px;
+      mask-image: linear-gradient(155deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.2) 65%, transparent 100%);
+      -webkit-mask-image: linear-gradient(155deg, rgba(0, 0, 0, 0.75) 0%, rgba(0, 0, 0, 0.2) 65%, transparent 100%);
+      pointer-events: none;
     }
-    to {
-      opacity: 1;
-      transform: translateY(0);
+
+    &::after {
+      content: '';
+      position: absolute;
+      right: -170px;
+      top: -180px;
+      width: 440px;
+      height: 440px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(27, 189, 124, 0.16) 0%, transparent 68%);
+      pointer-events: none;
     }
   }
 
-  /* 品牌/说明区：给首屏内容，避免一张小卡片悬在大片空黑里 */
-  &__hero {
-    flex: 1 1 380px;
-    min-width: 0;
+  &__hero-inner {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 14px;
-    padding: 8px 4px;
-    /* 光晕已上移到整页背景（见 .login-view），这里不再重复叠加 */
-    border-radius: var(--ip-radius-lg);
-  }
-
-  &__hero-title {
-    font-size: 30px;
-    font-weight: 700;
-    line-height: 1.28;
-    letter-spacing: 0.005em;
-    color: var(--ip-text);
-
-    /* 关键词主色渐变：标题不再是整段同色的"说明文字" */
-    em {
-      font-style: normal;
-      background: var(--ip-primary-grad);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-    }
-  }
-
-  &__hero-points {
-    display: grid;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-
-    li {
-      position: relative;
-      padding-left: 18px;
-      font-size: var(--ip-fs-sm);
-      line-height: 1.6;
-      color: var(--ip-text-2);
-
-      &::before {
-        content: '';
-        position: absolute;
-        left: 1px;
-        top: 0.56em;
-        width: 7px;
-        height: 7px;
-        border-radius: 2px;
-        background: var(--ip-primary-grad);
-      }
-
-      b {
-        color: var(--ip-text);
-      }
-    }
-  }
-
-  &__hero-foot {
-    font-size: var(--ip-fs-xs);
-    color: var(--ip-text-3);
-  }
-
-  &__panel {
-    flex: 0 1 396px;
+    align-items: flex-start;
+    gap: 20px;
     width: 100%;
-    max-width: 396px;
-    align-self: center;
-    padding: 24px 26px 20px;
-    background-color: var(--ip-panel);
-    background-image: var(--ip-glass);
-    border: 1px solid var(--ip-line);
-    border-radius: var(--ip-radius-lg);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.05),
-      0 26px 60px -28px rgba(0, 0, 0, 0.55),
-      0 8px 20px -16px rgba(0, 0, 0, 0.4);
-    backdrop-filter: blur(6px);
+    max-width: 620px;
+    animation: ip-login-rise 0.5s var(--ip-ease) 0.04s both;
   }
 
   &__brand {
     display: flex;
     align-items: center;
-    gap: 13px;
+    gap: 12px;
   }
 
-  /* 品牌图标放进渐变方块：比裸线条图标更像一个"产品标识" */
   &__brand-mark {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 46px;
+    width: 44px;
+    height: 44px;
     flex: 0 0 auto;
-    border-radius: var(--ip-radius-lg);
-    background: var(--ip-brand-tile);
-    border: 1px solid var(--ip-primary-line);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.16),
-      0 10px 24px -14px var(--ip-primary-glow);
+    border-radius: 13px;
+    color: #ffffff;
+    background: var(--ip-primary-grad);
+    box-shadow: 0 10px 22px -10px var(--ip-primary-glow);
+
+    svg path {
+      stroke: currentColor;
+    }
   }
 
   &__title {
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 0.015em;
+    font-size: 19px;
+    font-weight: 750;
+    letter-spacing: 0.01em;
     line-height: 1.25;
+    color: var(--ip-text);
   }
 
   &__subtitle {
-    margin-top: 4px;
+    margin-top: 3px;
     font-size: 10px;
     letter-spacing: 0.14em;
     text-transform: uppercase;
@@ -654,24 +544,75 @@ async function onRegister(): Promise<void> {
     line-height: 1.5;
   }
 
-  /* 能力胶囊：首屏三秒说清"能识别多少类"，也把品牌区撑满宽度 */
-  &__chips {
+  &__copy {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+    flex-direction: column;
+    gap: 12px;
+  }
 
-    li {
-      padding: 4px 11px;
-      border: 1px solid var(--ip-line);
-      border-radius: 999px;
-      background: var(--ip-panel-2);
-      font-size: var(--ip-fs-xs);
-      line-height: 1.55;
-      color: var(--ip-text-2);
-      letter-spacing: 0.02em;
+  &__hero-title {
+    margin: 0;
+    font-size: clamp(30px, 2.9vw, 44px);
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    color: var(--ip-text);
+
+    em {
+      font-style: normal;
+      background: linear-gradient(120deg, #12a268, #0a7c50);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+  }
+
+  &__hero-lead {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--ip-text-2);
+  }
+
+  &__panel {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(28px, 4vw, 56px);
+    background: rgba(255, 255, 255, 0.68);
+    backdrop-filter: blur(10px);
+    border-left: 1px solid rgba(15, 149, 95, 0.12);
+  }
+
+  &__form-card {
+    width: 100%;
+    max-width: 410px;
+    padding: 38px 36px 30px;
+    background: #ffffff;
+    border: 1px solid var(--ip-line);
+    border-radius: 24px;
+    box-shadow:
+      0 30px 70px -34px rgba(15, 70, 48, 0.3),
+      0 8px 24px -16px rgba(15, 70, 48, 0.12);
+    animation: ip-login-rise 0.5s var(--ip-ease) 0.1s both;
+  }
+
+  &__form-head {
+    margin-bottom: 18px;
+
+    h2 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+      color: var(--ip-text);
+    }
+
+    p {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--ip-text-3);
     }
   }
 
@@ -679,9 +620,64 @@ async function onRegister(): Promise<void> {
     margin-bottom: 4px;
   }
 
-  /* ErrorBanner 默认是"页面底部固定提示"；登录卡片里有 transform/动画时，
-     fixed 会以卡片为包含块，结果正好压在"登录"按钮上，错误出现后按钮点不到。
-     登录页让它回到文档流：错误信息紧跟表单显示，不遮挡任何可点区域。 */
+  &__tabs :deep(.el-tabs__header) {
+    margin-bottom: 18px;
+  }
+
+  &__tabs :deep(.el-tabs__item) {
+    height: 42px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ip-text-3);
+  }
+
+  &__tabs :deep(.el-tabs__item.is-active) {
+    color: var(--ip-primary);
+  }
+
+  &__tabs :deep(.el-tabs__nav-wrap::after) {
+    height: 1px;
+    background: var(--ip-line);
+  }
+
+  &__tabs :deep(.el-tabs__active-bar) {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--ip-primary);
+  }
+
+  :deep(.el-form-item) {
+    margin-bottom: 18px;
+  }
+
+  :deep(.el-form-item__label) {
+    padding-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ip-text-2);
+  }
+
+  :deep(.el-input__wrapper) {
+    height: 46px;
+    border-radius: 12px;
+    background: var(--ip-panel-2);
+    box-shadow: 0 0 0 1px var(--ip-line) inset;
+    font-size: 14px;
+    padding: 0 14px;
+  }
+
+  :deep(.el-input__wrapper:hover) {
+    background: var(--ip-panel);
+    box-shadow: 0 0 0 1px var(--ip-line-strong) inset;
+  }
+
+  :deep(.el-input__wrapper.is-focus) {
+    background: var(--ip-panel);
+    box-shadow:
+      0 0 0 1px var(--ip-primary) inset,
+      var(--ip-ring);
+  }
+
   &__error-region :deep(.error-banner) {
     position: static;
     transform: none;
@@ -691,86 +687,90 @@ async function onRegister(): Promise<void> {
 
   &__submit {
     width: 100%;
-    height: 42px;
-    margin-top: 6px;
+    height: 46px;
+    margin-top: 10px;
     border: 0;
-    border-radius: var(--ip-radius);
-    background-image: var(--ip-primary-grad);
-    font-weight: 600;
+    border-radius: 12px;
+    background: var(--ip-primary-grad);
+    font-size: 15px;
+    font-weight: 700;
     letter-spacing: 0.02em;
-    box-shadow: 0 14px 28px -16px var(--ip-primary-glow);
+    box-shadow: 0 12px 24px -10px var(--ip-primary-glow);
     transition:
+      transform var(--ip-dur-fast) var(--ip-ease),
       box-shadow var(--ip-dur-fast) var(--ip-ease),
-      transform var(--ip-dur-fast) var(--ip-ease);
+      filter var(--ip-dur-fast) var(--ip-ease);
 
     &:hover {
-      box-shadow: 0 18px 34px -14px var(--ip-primary-glow);
+      filter: brightness(1.04);
       transform: translateY(-1px);
+      box-shadow: 0 16px 28px -10px var(--ip-primary-glow);
     }
 
     &:active {
       transform: translateY(0);
+      filter: brightness(0.97);
     }
   }
 
-  /* Element Plus 细节：输入框 / 标签页 / 表单标签统一到 42px 触控与主色 */
-  :deep(.el-tabs__header) {
-    margin-bottom: 18px;
+}
+
+@keyframes ip-login-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 1024px) {
+  .login-view__shell {
+    grid-template-columns: minmax(0, 1fr) minmax(400px, 0.86fr);
   }
 
-  :deep(.el-tabs__nav-wrap::after) {
-    height: 1px;
-    background: var(--ip-line-soft);
+  .login-view__hero {
+    padding: 28px 28px;
   }
 
-  :deep(.el-tabs__item) {
-    height: 42px;
-    font-size: var(--ip-fs-body);
-    font-weight: 600;
-    color: var(--ip-text-2);
+  .login-view__hero-title {
+    font-size: 30px;
+  }
+}
+
+@media (max-width: 900px) {
+  .login-view__shell {
+    grid-template-columns: 1fr;
   }
 
-  :deep(.el-tabs__item.is-active) {
-    color: var(--ip-text);
+  .login-view__hero {
+    padding: 30px 24px 22px;
   }
 
-  :deep(.el-tabs__active-bar) {
-    height: 2px;
-    border-radius: 2px;
-    background: var(--ip-primary-grad);
+  .login-view__hero-inner {
+    align-items: center;
+    text-align: center;
+    gap: 14px;
   }
 
-  :deep(.el-form-item__label) {
-    padding-bottom: 6px;
-    font-size: var(--ip-fs-sm);
-    color: var(--ip-text-2);
+  .login-view__hero :deep(.login-hero-art) {
+    display: none;
   }
 
-  :deep(.el-input__wrapper) {
-    height: 42px;
-    border-radius: var(--ip-radius);
-    background: var(--ip-panel-2);
-    box-shadow: 0 0 0 1px var(--ip-line) inset;
-    transition: box-shadow var(--ip-dur-fast) var(--ip-ease);
+  .login-view__panel {
+    align-items: flex-start;
+    padding: 8px 20px 36px;
+    background: transparent;
+    backdrop-filter: none;
+    border-left: none;
   }
 
-  :deep(.el-input__wrapper:hover) {
-    box-shadow: 0 0 0 1px var(--ip-line-strong) inset;
-  }
-
-  :deep(.el-input__wrapper.is-focus) {
-    box-shadow:
-      0 0 0 1px var(--ip-primary-line) inset,
-      var(--ip-ring);
-  }
-
-  &__foot {
-    margin-top: 14px;
-    padding-top: 12px;
-    border-top: 1px solid var(--ip-line-soft);
-    font-size: var(--ip-fs-xs);
-    color: var(--ip-text-3);
-    line-height: 1.6;
+  .login-view__form-card {
+    max-width: 460px;
+    margin: 0 auto;
+    padding: 28px 24px 24px;
   }
 }
 </style>

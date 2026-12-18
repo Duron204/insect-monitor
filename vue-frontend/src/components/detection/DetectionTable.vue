@@ -232,14 +232,17 @@ const summary = computed(() => {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
+  overflow: hidden;
 
   &__head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 8px 12px;
-    border-bottom: 1px solid var(--ip-line);
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ip-line-soft);
   }
 
   &__title-group {
@@ -289,9 +292,9 @@ const summary = computed(() => {
   &__badge {
     display: inline-block;
     margin-left: 6px;
-    padding: 0 5px;
-    border: 1px solid transparent;
-    border-radius: 3px;
+    padding: 0 6px;
+    border: none;
+    border-radius: 999px;
     font-size: 10px;
     line-height: 16px;
     white-space: nowrap;
@@ -300,13 +303,11 @@ const summary = computed(() => {
     &.is-small {
       color: var(--ip-danger);
       background: var(--ip-danger-weak);
-      border-color: var(--ip-danger);
     }
 
     &.is-gray {
       color: var(--ip-warn);
       background: var(--ip-warn-weak);
-      border-color: var(--ip-warn-line);
     }
   }
 

@@ -165,7 +165,7 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
             </template>
           </ElTableColumn>
 
-          <ElTableColumn label="开始时间" width="150">
+          <ElTableColumn label="开始时间" width="176">
             <template #default="{ row }">
               <span class="num task-list__time">{{ formatDateTime(row.started_at) }}</span>
             </template>
@@ -267,11 +267,14 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
   display: flex;
   flex-direction: column;
   min-height: 0;
+  border-radius: var(--ip-radius-lg);
+  overflow: hidden;
 
   &__thumb {
     display: block;
-    width: 64px;
-    height: 44px;
+    width: 68px;
+    height: 46px;
+    border-radius: 10px;
 
     &--none {
       display: grid;
@@ -328,8 +331,9 @@ const isEmpty = computed(() => props.items.length === 0 && !props.loading)
   &__foot {
     display: flex;
     justify-content: flex-end;
-    padding: 10px 12px;
-    border-top: 1px solid var(--ip-line);
+    padding: 12px 16px;
+    border-top: 1px solid var(--ip-line-soft);
+    background: var(--ip-panel-2);
   }
 }
 

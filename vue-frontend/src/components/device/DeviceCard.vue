@@ -82,22 +82,26 @@ const streaming = computed(() => props.device.stream_fps > 0)
 .device-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  padding: 12px 14px;
+  padding: 16px 18px;
   background: var(--ip-panel);
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
-  box-shadow: var(--ip-inner);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
   color: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--ip-dur-fast) var(--ip-ease),
-    background var(--ip-dur-fast) var(--ip-ease);
+  transition:
+    border-color var(--ip-dur-fast) var(--ip-ease),
+    transform var(--ip-dur-fast) var(--ip-ease),
+    box-shadow var(--ip-dur-fast) var(--ip-ease);
 
   &:hover {
-    border-color: var(--ip-line-strong);
-    background: var(--ip-panel-2);
+    border-color: var(--ip-primary-line);
+    background: var(--ip-panel);
+    transform: translateY(-2px);
+    box-shadow: var(--ip-shadow-md);
   }
 
   &:focus-visible {
@@ -114,17 +118,22 @@ const streaming = computed(() => props.device.stream_fps > 0)
 
   &__name {
     flex: 1 1 auto;
-    font-size: var(--ip-fs-body);
-    font-weight: 600;
+    font-size: 15px;
+    font-weight: 700;
     color: var(--ip-text);
   }
 
   &__state {
     flex: 0 0 auto;
-    font-size: var(--ip-fs-xs);
-    color: var(--ip-primary);
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--ip-primary-weak);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ip-primary-hover);
 
     &.is-off {
+      background: var(--ip-panel-3);
       color: var(--ip-text-3);
     }
   }
@@ -136,7 +145,10 @@ const streaming = computed(() => props.device.stream_fps > 0)
 
   &__meta {
     display: grid;
-    gap: 2px;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--ip-panel-2);
   }
 
   &__row {
@@ -144,7 +156,7 @@ const streaming = computed(() => props.device.stream_fps > 0)
     align-items: baseline;
     justify-content: space-between;
     gap: 8px;
-    font-size: var(--ip-fs-xs);
+    font-size: 12.5px;
   }
 
   &__foot {
@@ -161,6 +173,8 @@ const streaming = computed(() => props.device.stream_fps > 0)
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--ip-text-3);
   }
 }
 </style>

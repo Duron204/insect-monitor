@@ -935,9 +935,9 @@ watch(
 <style scoped lang="scss">
 .detect {
   display: grid;
-  grid-template-columns: 228px minmax(0, 1fr) 272px;
+  grid-template-columns: 236px minmax(0, 1fr) 282px;
   gap: var(--ip-gap);
-  padding: 12px 14px;
+  padding: 16px 20px 20px;
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
@@ -954,7 +954,7 @@ watch(
   &__right {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-height: 0;
     overflow-y: auto;
   }
@@ -962,7 +962,7 @@ watch(
   &__center {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-height: 0;
     min-width: 0;
   }

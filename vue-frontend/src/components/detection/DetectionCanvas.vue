@@ -211,7 +211,8 @@ defineExpose({ redraw })
   flex: 1 1 auto;
   background: var(--ip-panel);
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
   overflow: hidden;
 
   &__toolbar {
@@ -219,9 +220,9 @@ defineExpose({ redraw })
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 8px;
-    border-bottom: 1px solid var(--ip-line);
-    background: var(--ip-panel-2);
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--ip-line-soft);
+    background: var(--ip-panel);
     flex: 0 0 auto;
   }
 
@@ -234,8 +235,9 @@ defineExpose({ redraw })
 
   &__chip {
     font-size: var(--ip-fs-xs);
-    padding: 2px 7px;
-    border-radius: var(--ip-radius-sm);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--ip-panel-2);
     border: 1px solid var(--ip-line);
     color: var(--ip-text-2);
     max-width: 260px;
@@ -260,7 +262,7 @@ defineExpose({ redraw })
     position: relative;
     flex: 1 1 auto;
     min-height: 240px;
-    background: var(--ip-bg-deep);
+    background: linear-gradient(180deg, #ecf5f0 0%, #e3efe8 100%);
     overflow: hidden;
     touch-action: none;
   }
@@ -287,7 +289,7 @@ defineExpose({ redraw })
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--ip-bg-deep);
+    background: linear-gradient(180deg, #eef6f1 0%, #e4f0e9 100%);
   }
 
   &__hint {
@@ -329,11 +331,11 @@ defineExpose({ redraw })
 
   &__tips {
     flex: 0 0 auto;
-    padding: 5px 10px;
-    border-top: 1px solid var(--ip-line);
+    padding: 7px 12px;
+    border-top: 1px solid var(--ip-line-soft);
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-3);
-    background: var(--ip-panel-2);
+    background: var(--ip-panel);
   }
 }
 

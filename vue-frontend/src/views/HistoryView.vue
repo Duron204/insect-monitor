@@ -159,7 +159,7 @@ const exporting = computed(() => exportingId.value !== null)
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: 14px 16px 16px;
+  padding: 18px 28px 28px;
   > * {
     width: 100%;
     max-width: 1600px;
@@ -175,6 +175,7 @@ const exporting = computed(() => exportingId.value !== null)
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    padding: 0 2px;
   }
 
   &__bar-left {

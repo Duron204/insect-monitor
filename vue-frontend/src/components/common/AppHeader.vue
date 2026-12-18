@@ -160,6 +160,9 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
     </div>
 
     <div class="app-header__right">
+      <!-- 状态读数条：把后端 / 实时通道 / 模型三组读数收进一个描边容器，
+           像仪器面板的一排表头；读数本身仍是真实状态驱动。 -->
+      <div class="app-header__readouts" role="group" aria-label="系统状态">
       <!-- 后端与模型状态本来在标题下重复显示了一次，这里只保留一处，并把
            版本/设备/权重路径/回退原因都放进提示里。
            注意**不能加 raw-content**：这些字段（尤其 model_path / fallback_reason /
@@ -196,6 +199,7 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
           <span class="app-header__chip-text ip-truncate">{{ modelName }}</span>
         </div>
       </ElTooltip>
+      </div>
 
       <ElDropdown trigger="click" @command="handleCommand">
         <button class="app-header__user" type="button" aria-label="打开用户菜单">
@@ -222,27 +226,52 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
 
 <style scoped lang="scss">
 .app-header {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 16px;
   height: var(--ip-header-h);
-  padding: 0 20px;
-  background: var(--ip-panel);
-  border-bottom: 1px solid var(--ip-line);
+  padding: 0 28px;
   flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--ip-line);
 
   &__left,
   &__right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-width: 0;
   }
 
+  &__left {
+    gap: 14px;
+  }
+
   &__collapse {
-    padding: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
     color: var(--ip-text-2);
+    border: 1px solid var(--ip-line);
+    border-radius: 12px;
+    background: var(--ip-panel);
+    transition:
+      color var(--ip-dur-fast) var(--ip-ease),
+      border-color var(--ip-dur-fast) var(--ip-ease),
+      background var(--ip-dur-fast) var(--ip-ease);
+
+    &:hover {
+      color: var(--ip-primary-hover);
+      border-color: var(--ip-primary-line);
+      background: var(--ip-primary-weak);
+    }
   }
 
   &__title-group {
@@ -252,53 +281,77 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
   }
 
   &__title {
-    font-size: 18px;
-    font-weight: 600;
-    letter-spacing: 0;
-    line-height: 1.25;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
     margin: 0;
+    color: var(--ip-text);
   }
 
   &__subtitle {
     margin: 2px 0 0;
-    font-size: 12.5px;
+    font-size: 12px;
     letter-spacing: 0.01em;
     color: var(--ip-text-3);
+  }
+
+  &__readouts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    overflow: visible;
   }
 
   &__chip {
     display: flex;
     align-items: center;
-    gap: 6px;
-    height: 28px;
+    gap: 7px;
+    height: 34px;
     padding: 0 12px;
+    background: var(--ip-panel);
     border: 1px solid var(--ip-line);
     border-radius: 999px;
-    background: var(--ip-panel);
     font-size: 12px;
+    font-weight: 500;
     color: var(--ip-text-2);
     white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(16, 38, 27, 0.03);
+  }
+
+  &__chip + &__chip {
+    border-left: 1px solid var(--ip-line);
   }
 
   &__chip-text {
     font-size: 12px;
   }
 
-  /* 后端回退告警：用琥珀色，区别于普通状态 */
+  /* 后端回退告警：琥珀底提示 */
   &__chip--warn {
-    border-color: var(--ip-warn-line);
     background: var(--ip-warn-weak);
+    border-color: transparent;
     color: var(--ip-warn);
     cursor: help;
   }
 
-  /* 当前模型：只放文件名，完整路径与指标在提示里 */
+  /* 当前模型：只放文件名，等宽小字，完整路径与指标在提示里 */
   &__chip--model {
-    max-width: 190px;
+    max-width: 200px;
+    background: var(--ip-primary-weak);
+    border-color: transparent;
     font-family: var(--ip-font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ip-primary-hover);
     cursor: help;
 
     .app-header__chip-text {
+      font-size: 11.5px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -308,41 +361,51 @@ function stateClass(tone: 'ok' | 'warn' | 'err' | 'off'): string {
   &__user {
     display: flex;
     align-items: center;
-    gap: 7px;
-    padding: 3px 8px 3px 3px;
-    background: transparent;
-    border: 1px solid transparent;
+    gap: 8px;
+    height: 38px;
+    padding: 3px 12px 3px 4px;
+    background: var(--ip-panel);
+    border: 1px solid var(--ip-line);
     border-radius: 999px;
     color: var(--ip-text);
     cursor: pointer;
-    max-width: 160px;
+    max-width: 176px;
+    transition:
+      border-color var(--ip-dur-fast) var(--ip-ease),
+      box-shadow var(--ip-dur-fast) var(--ip-ease);
+
+    :deep(.el-avatar) {
+      background: var(--ip-primary-grad);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 12px;
+    }
   }
 
   &__user:hover {
-    border-color: var(--ip-line-strong);
-    background: var(--ip-panel-2);
+    border-color: var(--ip-primary-line);
+    box-shadow: 0 4px 12px -6px var(--ip-primary-glow);
   }
 
   &__user-name {
-    font-size: 12.5px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 650;
     max-width: 100px;
   }
 }
 
 @media (max-width: 1279px) {
-  /* 小尺寸笔记本上收起状态标签文字，只留状态灯，避免顶栏被挤爆 */
+  /* 小尺寸笔记本上收起状态文字，只留状态灯，避免顶栏被挤爆 */
   .app-header__chip-text {
     display: none;
   }
 
   .app-header__chip {
-    padding: 4px 6px;
+    padding: 0 11px;
   }
 
-  /* 只留圆点后模型标签就是一个空胶囊，直接藏掉；完整模型信息在模型页/提示里 */
+  /* 只留圆点后模型读数就没意义了，直接藏掉；完整模型信息在模型页/提示里 */
   .app-header__chip--model {
     display: none;
   }
-}
-</style>
+}</style>

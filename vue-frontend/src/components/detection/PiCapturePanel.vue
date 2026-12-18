@@ -88,8 +88,9 @@ defineExpose({ capture })
 .pi-capture {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--ip-radius-lg);
 
   &__head {
     display: flex;

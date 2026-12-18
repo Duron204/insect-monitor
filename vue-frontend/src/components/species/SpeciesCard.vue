@@ -65,29 +65,41 @@ const fields = computed(() => [
 .species-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 12px;
+  padding: 16px;
   background: var(--ip-panel);
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
-  box-shadow: var(--ip-inner);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
+  transition:
+    transform var(--ip-dur-fast) var(--ip-ease),
+    box-shadow var(--ip-dur-fast) var(--ip-ease),
+    border-color var(--ip-dur-fast) var(--ip-ease);
+
+  &:hover {
+    transform: translateY(-2px);
+    border-color: var(--ip-primary-line);
+    box-shadow: var(--ip-shadow-md);
+  }
 
   &__head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
-    padding-bottom: 8px;
+    padding-bottom: 10px;
     border-bottom: 1px solid var(--ip-line-soft);
   }
 
   &__zh {
-    font-size: var(--ip-fs-body);
-    font-weight: 600;
+    font-size: 17px;
+    font-weight: 750;
+    letter-spacing: -0.01em;
     color: var(--ip-text);
   }
 
   &__en {
+    margin-top: 2px;
     font-size: var(--ip-fs-xs);
     font-style: italic;
     color: var(--ip-text-3);
@@ -101,18 +113,19 @@ const fields = computed(() => [
 
   &__body {
     display: flex;
-    gap: 12px;
+    gap: 14px;
     min-height: 0;
   }
 
   &__thumb {
     flex: 0 0 auto;
-    width: 112px;
-    height: 112px;
+    width: 108px;
+    height: 108px;
     border: 1px solid var(--ip-line);
-    border-radius: var(--ip-radius-sm);
+    border-radius: 12px;
     overflow: hidden;
     background: var(--ip-panel-2);
+    box-shadow: var(--ip-shadow-sm);
   }
 
   &__image {
@@ -122,8 +135,6 @@ const fields = computed(() => [
     cursor: zoom-in;
   }
 
-  /* 只在"本机没有数据集"时出现（否则 15 类都有实拍图）；
-     做成虚线弱提示，读起来是"这里本来可以放图"，而不是一块坏掉的灰块 */
   &__image-fallback {
     display: flex;
     align-items: center;
@@ -131,7 +142,7 @@ const fields = computed(() => [
     width: 100%;
     height: 100%;
     border: 1px dashed var(--ip-line);
-    border-radius: var(--ip-radius-sm);
+    border-radius: 12px;
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-3);
   }
@@ -140,7 +151,7 @@ const fields = computed(() => [
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
     margin: 0;
     min-width: 0;
   }
@@ -151,15 +162,17 @@ const fields = computed(() => [
     gap: 1px;
 
     dt {
-      font-size: var(--ip-fs-xs);
+      font-size: 11.5px;
+      font-weight: 600;
       letter-spacing: 0.03em;
-      color: var(--ip-text-3);
+      color: var(--ip-primary-hover);
+      opacity: 0.85;
     }
 
     dd.species-card__value {
       margin: 0;
-      font-size: var(--ip-fs-xs);
-      line-height: 1.55;
+      font-size: 12.5px;
+      line-height: 1.6;
       color: var(--ip-text-2);
     }
 

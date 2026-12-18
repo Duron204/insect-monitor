@@ -322,7 +322,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: var(--ip-gap);
+  padding: 18px 28px 28px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -336,10 +336,11 @@ onMounted(async () => {
   }
 
   &__card {
-    padding: 16px;
+    padding: 20px 22px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__card-head {
@@ -429,6 +430,9 @@ onMounted(async () => {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
     margin-top: 12px;
+    padding: 16px;
+    border-radius: 12px;
+    background: var(--ip-panel-2);
   }
 
   &__group {

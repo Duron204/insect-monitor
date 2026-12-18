@@ -21,7 +21,8 @@ export const useUiStore = defineStore('ui', () => {
 
   /* ------------------------------- 侧栏 ------------------------------- */
 
-  const sidebarCollapsed = ref(readString(SIDEBAR_KEY, '1') === '1')
+  // 默认展开：带文字的导航比纯图标轨更容易上手；用户仍可收起并记住偏好
+  const sidebarCollapsed = ref(readString(SIDEBAR_KEY, '0') === '1')
 
   function toggleSidebar(): void {
     sidebarCollapsed.value = !sidebarCollapsed.value

@@ -296,8 +296,8 @@ onMounted(() => {
 .dashboard {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 14px 18px 18px;
+  gap: 18px;
+  padding: 20px 28px 32px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -305,15 +305,15 @@ onMounted(() => {
   /* B 骨架：报告式页面；A 结构：左主区 + 右常驻信息列 */
   &__body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
     align-items: start;
   }
 
   &__main {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 16px;
     min-width: 0;
   }
 
@@ -346,25 +346,30 @@ onMounted(() => {
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-    padding: 8px 10px 8px 12px;
-    border-radius: var(--ip-radius-lg);
-    box-shadow: var(--ip-shadow-card);
+    padding: 0;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   &__range {
     display: inline-flex;
-    gap: 2px;
-    padding: 3px;
-    background: var(--ip-panel-2);
-    border-radius: var(--ip-radius);
+    gap: 4px;
+    padding: 4px;
+    background: var(--ip-panel);
+    border: 1px solid var(--ip-line);
+    border-radius: 12px;
+    box-shadow: var(--ip-shadow-card);
   }
 
   &__range-item {
-    padding: 5px 12px;
-    font-size: 12.5px;
+    padding: 6px 14px;
+    font-size: 13px;
+    font-weight: 500;
     background: transparent;
     border: none;
-    border-radius: var(--ip-radius-sm);
+    border-radius: 9px;
     color: var(--ip-text-3);
     cursor: pointer;
     transition: background var(--ip-dur-fast) var(--ip-ease),
@@ -373,13 +378,19 @@ onMounted(() => {
 
   &__range-item:hover {
     color: var(--ip-text);
+    background: var(--ip-panel-2);
   }
 
   &__range-item.is-active {
-    background: var(--ip-panel);
-    color: var(--ip-text);
+    background: var(--ip-primary-grad);
+    color: #ffffff;
     font-weight: 600;
-    box-shadow: var(--ip-shadow-sm);
+    box-shadow: 0 4px 10px -4px var(--ip-primary-glow);
+  }
+
+  &__range-item.is-active:hover {
+    color: #ffffff;
+    background: var(--ip-primary-grad);
   }
 
   &__bar-right {
@@ -389,16 +400,27 @@ onMounted(() => {
     min-width: 0;
   }
 
+  /* 五张独立圆角指标卡，强调卡由主色渐变突出 */
   &__cards {
+    flex: 0 0 auto;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(172px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+    gap: 14px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+
+    :deep(.stat-card) {
+      min-height: 116px;
+    }
   }
 
   &__row {
     display: grid;
     grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
-    gap: 12px;
+    gap: 16px;
     align-items: start;
   }
 
@@ -415,7 +437,6 @@ onMounted(() => {
     padding: 40px 20px 44px;
     flex: 0 0 auto;
     min-height: 260px;
-    box-shadow: var(--ip-shadow-card);
   }
 
   &__empty-art {
@@ -462,7 +483,7 @@ onMounted(() => {
 }
 /* ---------------- 最近检出图片墙 ---------------- */
 .dashboard__recent {
-  padding: var(--ip-gap);
+  padding: 20px 22px 22px;
 
   &-head {
     display: flex;
@@ -481,8 +502,8 @@ onMounted(() => {
 
 .dashboard__gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+  gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -493,12 +514,23 @@ onMounted(() => {
   width: 100%;
   padding: 0;
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
-  background: var(--ip-panel-2);
+  border-radius: 14px;
+  background: var(--ip-panel);
   color: inherit;
   text-align: left;
   cursor: pointer;
   overflow: hidden;
+  box-shadow: var(--ip-shadow-card);
+  transition:
+    border-color var(--ip-dur-fast) var(--ip-ease),
+    transform var(--ip-dur-fast) var(--ip-ease),
+    box-shadow var(--ip-dur-fast) var(--ip-ease);
+
+  &:hover {
+    border-color: var(--ip-primary-line);
+    transform: translateY(-2px);
+    box-shadow: var(--ip-shadow-md);
+  }
 
   &-img {
     display: block;
@@ -542,22 +574,23 @@ onMounted(() => {
   &-meta {
     display: grid;
     gap: 2px;
-    padding: 7px 9px 9px;
+    padding: 9px 12px 11px;
   }
 
   &-id {
-    font-size: var(--ip-fs-xs);
+    font-size: 11.5px;
+    font-family: var(--ip-font-mono);
     color: var(--ip-text-3);
   }
 
   &-pest {
     font-size: var(--ip-fs-body);
-    font-weight: 600;
+    font-weight: 650;
     color: var(--ip-text);
   }
 
   &-time {
-    font-size: var(--ip-fs-xs);
+    font-size: 11.5px;
     color: var(--ip-text-3);
   }
 }

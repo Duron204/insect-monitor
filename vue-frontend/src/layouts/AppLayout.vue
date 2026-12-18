@@ -61,6 +61,12 @@ import AppSidebar from '@/components/common/AppSidebar.vue'
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    /* 雾绿画布 + 极淡的柔光渐变：纯白卡片浮在其上更有层次 */
+    background-color: var(--ip-bg);
+    background-image:
+      radial-gradient(60% 42% at 100% 0%, rgba(15, 149, 95, 0.07) 0%, transparent 70%),
+      radial-gradient(46% 36% at 0% 100%, rgba(14, 165, 183, 0.05) 0%, transparent 70%);
+    background-attachment: fixed;
   }
 
   /* 路由页面的元素根：撑满内容区；页面自己决定内部滚动（例如历史记录列表） */

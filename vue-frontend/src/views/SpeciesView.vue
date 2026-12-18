@@ -158,16 +158,16 @@ function onEmptyAction(): void {
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: var(--ip-gap);
+  padding: 18px 28px 28px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
 
   &__disclaimer {
-    padding: 12px 14px;
-    background: var(--ip-warn-weak);
+    padding: 14px 18px;
+    background: linear-gradient(180deg, rgba(240, 160, 32, 0.1), rgba(240, 160, 32, 0.04));
     border: 1px solid var(--ip-warn-line);
-    border-radius: var(--ip-radius);
+    border-radius: var(--ip-radius-lg);
   }
 
   &__disclaimer-head {
@@ -213,9 +213,10 @@ function onEmptyAction(): void {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
     flex-wrap: wrap;
-    padding: 8px 12px;
+    padding: 14px 18px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__bar-left {
@@ -236,13 +237,13 @@ function onEmptyAction(): void {
   }
 
   &__search {
-    width: 240px;
+    width: 260px;
   }
 
   &__grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(392px, 1fr));
-    gap: var(--ip-gap);
+    grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+    gap: 18px;
   }
 }
 

@@ -14,23 +14,23 @@ export interface AnnotatedCanvasOptions {
   manualRender?: boolean
 }
 
-/** 分类配色：与农业监测台的苔绿/琥珀基调一致，同色系区分 */
+/** 分类配色：与设计令牌的图表色板同一族，在检测图上也保持足够对比度 */
 const CLASS_PALETTE = [
-  '#2f9e5f',
-  '#4fc07e',
-  '#e8a33d',
-  '#d9773d',
-  '#4a90d9',
-  '#8e6fd0',
-  '#c0556f',
-  '#3fb0a5',
-  '#9bb43a',
-  '#b98c2f'
+  '#0f955f',
+  '#f0a020',
+  '#3b82f6',
+  '#ef5a6f',
+  '#8b5cf6',
+  '#0ea5b7',
+  '#65a30d',
+  '#0ea5a4',
+  '#f97316',
+  '#64748b'
 ]
 
 function paletteFor(classId: number): string {
   const index = Math.abs(classId) % CLASS_PALETTE.length
-  return CLASS_PALETTE[index] ?? CLASS_PALETTE[0] ?? '#2f9e5f'
+  return CLASS_PALETTE[index] ?? CLASS_PALETTE[0] ?? '#0f955f'
 }
 
 /**
@@ -179,7 +179,7 @@ export function useAnnotatedCanvas(options: AnnotatedCanvasOptions) {
     }
 
     context.lineWidth = selected ? 2.5 : active ? 2 : 1.5
-    context.strokeStyle = selected ? '#e8a33d' : color
+    context.strokeStyle = selected ? '#f0a020' : color
     context.strokeRect(left + 0.5, top + 0.5, Math.max(0, width - 1), Math.max(0, height - 1))
 
     // 角标：四角加重，像仪表而不是纯矩形
@@ -213,9 +213,9 @@ export function useAnnotatedCanvas(options: AnnotatedCanvasOptions) {
     if (labelTop < 0) labelTop = Math.min(top + 2, rect.y + rect.height - labelHeight)
     const labelLeft = Math.min(Math.max(0, left), Math.max(0, rect.x + rect.width - labelWidth))
 
-    context.fillStyle = selected ? '#e8a33d' : color
+    context.fillStyle = selected ? '#f0a020' : color
     context.fillRect(labelLeft, labelTop, labelWidth, labelHeight)
-    context.fillStyle = '#0b120e'
+    context.fillStyle = '#10261b'
     context.textBaseline = 'middle'
     context.textAlign = 'left'
     context.fillText(label, labelLeft + paddingX, labelTop + labelHeight / 2 + 0.5)

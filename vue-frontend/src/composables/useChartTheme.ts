@@ -7,16 +7,16 @@ import { computed, ref } from 'vue'
 
 // 与 tokens.scss 的浅色令牌一致：CSS 变量读不到时（SSR / 测试 / 首帧）的兜底值
 const FALLBACK = {
-  primary: '#1f6b4a',
-  text: '#16201b',
-  text2: '#4a5a51',
-  text3: '#77857c',
-  line: '#e2e8e1',
+  primary: '#0f955f',
+  text: '#10261b',
+  text2: '#3f594b',
+  text3: '#6f8779',
+  line: '#e2ece6',
   panel: '#ffffff',
-  warn: '#b9761a',
-  info: '#2f6bb8',
-  danger: '#c0392b',
-  series: ['#1f6b4a', '#2b8fa3', '#b9761a', '#2f6bb8', '#7a4fb8', '#b24a63', '#2f8a80', '#7a8f2e']
+  warn: '#d47a0c',
+  info: '#2f7cf6',
+  danger: '#e5484d',
+  series: ['#0f955f', '#0ea5b7', '#f0a020', '#3b82f6', '#8b5cf6', '#ef5a6f', '#65a30d', '#64748b']
 }
 
 export interface ChartPalette {

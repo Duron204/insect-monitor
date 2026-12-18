@@ -129,33 +129,38 @@ function isDisabled(entry: ModeEntry): boolean {
     background: var(--ip-panel);
     border: 1px solid var(--ip-line);
     border-radius: var(--ip-radius-lg);
+    box-shadow: var(--ip-shadow-card);
     color: var(--ip-text-2);
     text-align: left;
     cursor: pointer;
     transition: border-color var(--ip-dur-fast) var(--ip-ease),
-      background var(--ip-dur-fast) var(--ip-ease), color var(--ip-dur-fast) var(--ip-ease);
+      background var(--ip-dur-fast) var(--ip-ease), color var(--ip-dur-fast) var(--ip-ease),
+      transform var(--ip-dur-fast) var(--ip-ease), box-shadow var(--ip-dur-fast) var(--ip-ease);
 
     &:hover:not(:disabled) {
       border-color: var(--ip-primary-line);
       color: var(--ip-text);
-      background: var(--ip-panel-2);
-      transform: translateY(-1px);
-      box-shadow: var(--ip-shadow-card);
+      background: var(--ip-panel);
+      transform: translateY(-2px);
+      box-shadow: var(--ip-shadow-md);
     }
 
     &.is-active {
-      border-color: var(--ip-primary);
-      background: var(--ip-panel);
+      border-color: var(--ip-primary-line);
+      background:
+        radial-gradient(90% 110% at 100% 0%, rgba(15, 149, 95, 0.12) 0%, transparent 70%),
+        var(--ip-panel);
       color: var(--ip-text);
-      box-shadow: var(--ip-shadow-card);
 
       .mode-bar__icon {
-        background: var(--ip-primary-weak);
-        color: var(--ip-primary-hover);
+        background: var(--ip-primary-grad);
+        color: #ffffff;
+        box-shadow: 0 6px 14px -6px var(--ip-primary-glow);
       }
 
       .mode-bar__title {
-        font-weight: 600;
+        font-weight: 700;
+        color: var(--ip-text);
       }
     }
 
@@ -169,13 +174,14 @@ function isDisabled(entry: ModeEntry): boolean {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     flex: 0 0 auto;
     border-radius: 12px;
     background: var(--ip-panel-2);
     color: var(--ip-text-2);
-    transition: background var(--ip-dur-fast) var(--ip-ease);
+    transition: background var(--ip-dur-fast) var(--ip-ease),
+      color var(--ip-dur-fast) var(--ip-ease), box-shadow var(--ip-dur-fast) var(--ip-ease);
   }
 
   &__text {

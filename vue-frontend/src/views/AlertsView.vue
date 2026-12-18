@@ -324,7 +324,7 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: 20px 24px 24px;
+  padding: 18px 28px 28px;
   min-height: 0;
   overflow-y: auto;
 
@@ -340,7 +340,8 @@ onMounted(() => {
     justify-content: space-between;
     gap: var(--ip-gap);
     flex-wrap: wrap;
-    padding: 12px 16px;
+    padding: 14px 18px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__filters,
@@ -353,7 +354,8 @@ onMounted(() => {
 
   &__seg {
     display: inline-flex;
-    padding: 2px;
+    gap: 2px;
+    padding: 3px;
     border: 1px solid var(--ip-line);
     border-radius: 999px;
     background: var(--ip-panel-2);
@@ -366,12 +368,19 @@ onMounted(() => {
     background: transparent;
     color: var(--ip-text-2);
     font-size: 12.5px;
+    font-weight: 500;
     cursor: pointer;
+    transition: background var(--ip-dur-fast) var(--ip-ease), color var(--ip-dur-fast) var(--ip-ease);
+
+    &:hover {
+      color: var(--ip-text);
+    }
 
     &.is-active {
-      background: var(--ip-primary-weak);
-      color: var(--ip-primary-hover);
+      background: var(--ip-primary);
+      color: #ffffff;
       font-weight: 600;
+      box-shadow: 0 4px 10px -4px var(--ip-primary-glow);
     }
   }
 
@@ -381,6 +390,7 @@ onMounted(() => {
 
   &__rules {
     padding: 20px 22px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__rules-head {
@@ -417,9 +427,9 @@ onMounted(() => {
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
-    padding: 7px 10px;
+    padding: 10px 12px;
     border: 1px solid var(--ip-line-soft);
-    border-radius: var(--ip-radius-sm);
+    border-radius: 12px;
     background: var(--ip-panel-2);
     font-size: var(--ip-fs-xs);
   }
@@ -444,6 +454,8 @@ onMounted(() => {
 
   &__list {
     padding: 0;
+    border-radius: var(--ip-radius-lg);
+    overflow: hidden;
   }
 
   &__items {
@@ -459,7 +471,7 @@ onMounted(() => {
     align-items: center;
     justify-content: space-between;
     gap: var(--ip-gap);
-    padding: 12px var(--ip-gap);
+    padding: 16px 20px;
     border-bottom: 1px solid var(--ip-line-soft);
     /* 左侧色条按级别区分，扫一眼就知道轻重 */
     box-shadow: inset 3px 0 0 0 var(--ip-line-strong);

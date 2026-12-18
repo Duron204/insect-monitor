@@ -51,9 +51,9 @@ const emit = defineEmits<{ (event: 'action'): void }>()
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 32px 16px;
-  min-height: 240px;
+  gap: 8px;
+  padding: 36px 18px;
+  min-height: 260px;
   text-align: center;
 
   &--compact {
@@ -62,16 +62,20 @@ const emit = defineEmits<{ (event: 'action'): void }>()
   }
 
   &__mark {
-    width: 74px;
-    height: 62px;
-    opacity: 0.9;
+    width: 86px;
+    height: 72px;
+    padding: 16px 14px;
+    box-sizing: content-box;
+    border-radius: 28px;
+    background: var(--ip-primary-weak);
+    opacity: 1;
   }
 
   &__title {
-    margin-top: 6px;
-    font-size: var(--ip-fs-body);
-    font-weight: 600;
-    color: var(--ip-text-2);
+    margin-top: 8px;
+    font-size: 15px;
+    font-weight: 650;
+    color: var(--ip-text);
   }
 
   &__hint {
@@ -79,27 +83,27 @@ const emit = defineEmits<{ (event: 'action'): void }>()
     font-size: var(--ip-fs-sm);
     line-height: 1.6;
     color: var(--ip-text-3);
-    max-width: 380px;
+    max-width: 400px;
   }
 
   /* 主行动按钮用实心样式：空状态里它是唯一的下一步，弱化它等于让人停在原地 */
   &__action {
-    margin-top: 12px;
-    padding: 8px 22px;
-    font-size: var(--ip-fs-body);
-    font-weight: 600;
-    border-radius: var(--ip-radius);
+    margin-top: 14px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 650;
+    border-radius: 12px;
     border: 1px solid var(--ip-primary);
-    background: var(--ip-primary);
+    background: var(--ip-primary-grad);
     color: var(--ip-text-inv);
+    box-shadow: 0 10px 22px -10px var(--ip-primary-glow);
     cursor: pointer;
-    transition: background var(--ip-dur-fast) var(--ip-ease),
-      transform var(--ip-dur-fast) var(--ip-ease);
+    transition: transform var(--ip-dur-fast) var(--ip-ease),
+      box-shadow var(--ip-dur-fast) var(--ip-ease);
 
     &:hover {
-      background: var(--ip-primary-hover);
       transform: translateY(-1px);
+      box-shadow: 0 14px 26px -10px var(--ip-primary-glow);
     }
   }
-}
-</style>
+}</style>

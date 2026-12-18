@@ -41,26 +41,27 @@
   --el-bg-color-page: var(--ip-bg);
   --el-bg-color-overlay: var(--ip-panel);
 
-  --el-border-radius-base: 8px;
-  --el-border-radius-small: 6px;
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
   --el-border-radius-round: 999px;
-  --el-font-size-base: 13px;
+  --el-font-size-base: 13.5px;
   --el-box-shadow-light: var(--ip-shadow-sm);
   --el-box-shadow: var(--ip-shadow-md);
 }
 
-/* ---------- 2. 按钮：统一 34px 高、8px 圆角、500 字重 ---------- */
+/* ---------- 2. 按钮：统一 36px 高、10px 圆角、600 字重 ---------- */
 .el-button {
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--el-border-radius-base);
-  font-weight: 500;
-  font-size: 13px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 13.5px;
 }
 
 .el-button--small {
   height: 32px;
   padding: 0 12px;
+  border-radius: 8px;
   font-size: 12.5px;
 }
 
@@ -81,15 +82,22 @@
   margin-left: 8px;
 }
 
-/* ---------- 3. 输入 / 选择：细线描边，聚焦时用品牌色描边 + 柔光环 ---------- */
+/* ---------- 3. 输入 / 选择：柔和描边，聚焦时品牌色描边 + 柔光环 ---------- */
 .el-input__wrapper,
 .el-select__wrapper,
 .el-textarea__inner {
-  border-radius: var(--el-border-radius-base);
+  border-radius: 10px;
   box-shadow: 0 0 0 1px var(--ip-line) inset;
-  background: var(--ip-panel);
+  background: var(--ip-panel-2);
   padding: 0 12px;
-  min-height: 34px;
+  min-height: 36px;
+  transition: box-shadow var(--ip-dur-fast) var(--ip-ease), background-color var(--ip-dur-fast) var(--ip-ease);
+}
+
+.el-input__wrapper:hover,
+.el-select__wrapper:hover,
+.el-textarea__inner:hover {
+  background: var(--ip-panel);
 }
 
 .el-input__wrapper:hover,
@@ -101,39 +109,40 @@
 .el-input__wrapper.is-focus,
 .el-select__wrapper.is-focused,
 .el-textarea__inner:focus {
+  background: var(--ip-panel);
   box-shadow:
     0 0 0 1px var(--ip-primary) inset,
     var(--ip-ring);
 }
 
 .el-select__wrapper {
-  min-height: 34px;
+  min-height: 36px;
 }
 
 .el-range-editor.el-input__wrapper {
-  min-height: 34px;
+  min-height: 36px;
 }
 
-/* ---------- 4. 表格：表头做"标签"而不是"深色条"，行高 48 ---------- */
+/* ---------- 4. 表格：浅表头、柔和行分隔 ---------- */
 .el-table {
   --el-table-border-color: var(--ip-line-soft);
   --el-table-header-bg-color: var(--ip-panel-2);
-  --el-table-header-text-color: var(--ip-text-2);
-  --el-table-row-hover-bg-color: var(--ip-panel-2);
+  --el-table-header-text-color: var(--ip-text-3);
+  --el-table-row-hover-bg-color: var(--ip-primary-weak);
   --el-table-text-color: var(--ip-text);
   --el-table-bg-color: transparent;
   font-size: 13px;
 }
 
 .el-table th.el-table__cell {
-  font-weight: 500;
+  font-weight: 600;
   font-size: 12px;
   letter-spacing: 0.02em;
-  padding: 11px 0;
+  padding: 12px 0;
 }
 
 .el-table td.el-table__cell {
-  padding: 13px 0;
+  padding: 14px 0;
 }
 
 .el-table .cell {
@@ -158,15 +167,16 @@
 
 .el-pagination button,
 .el-pagination .el-pager li {
-  border-radius: 6px;
+  border-radius: 8px;
 }
 
 .el-tag {
-  height: 22px;
-  padding: 0 8px;
+  height: 24px;
+  padding: 0 10px;
   border: none;
   border-radius: 999px;
   font-size: 12px;
+  font-weight: 600;
 }
 
 .el-dialog {
@@ -183,7 +193,7 @@
 }
 
 .el-popper.is-light {
-  border-radius: 10px;
+  border-radius: 12px;
   border-color: var(--ip-line);
   box-shadow: var(--ip-shadow-md);
 }

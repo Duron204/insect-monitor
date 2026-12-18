@@ -37,38 +37,47 @@ function goHome(): void {
   justify-content: center;
   min-height: 100vh;
   padding: 24px;
-  background: var(--ip-bg);
+  background:
+    radial-gradient(52% 46% at 8% 6%, rgba(27, 189, 124, 0.14) 0%, transparent 65%),
+    radial-gradient(42% 42% at 96% 96%, rgba(240, 160, 32, 0.1) 0%, transparent 68%),
+    linear-gradient(135deg, #f1fbf5 0%, #e9f7f0 48%, #f7fbf9 100%);
 
   &__panel {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    max-width: 420px;
-    padding: 32px 28px;
+    gap: 8px;
+    max-width: 440px;
+    padding: 44px 36px;
     text-align: center;
     background: var(--ip-panel);
     border: 1px solid var(--ip-line);
-    border-radius: var(--ip-radius-lg);
-    box-shadow: var(--ip-shadow-md);
+    border-radius: 24px;
+    box-shadow:
+      0 30px 70px -34px rgba(15, 70, 48, 0.3),
+      0 8px 24px -16px rgba(15, 70, 48, 0.12);
   }
 
   &__code {
-    font-size: 42px;
-    font-weight: 700;
+    font-size: 72px;
+    font-weight: 800;
     line-height: 1;
-    color: var(--ip-primary);
-    letter-spacing: 0.04em;
+    letter-spacing: -0.04em;
+    background: var(--ip-primary-grad);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
   }
 
   &__title {
-    font-size: 16px;
-    font-weight: 600;
+    font-size: 20px;
+    font-weight: 750;
+    color: var(--ip-text);
   }
 
   &__hint {
-    font-size: var(--ip-fs-xs);
-    line-height: 1.65;
+    font-size: var(--ip-fs-sm);
+    line-height: 1.7;
     color: var(--ip-text-2);
   }
 
@@ -76,7 +85,6 @@ function goHome(): void {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 10px;
+    margin-top: 14px;
   }
-}
-</style>
+}</style>

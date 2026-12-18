@@ -33,7 +33,7 @@ const sourceLabel = computed(() => {
     case 'runs':
       return 'runs 训练产物'
     case 'edge':
-      return '边缘 ONNX（树莓派用）'
+      return '边缘 ONNX'
     default:
       return props.model.source
   }
@@ -62,7 +62,7 @@ const profileText = computed(() => {
     case 'pc':
       return 'PC 端'
     case 'edge':
-      return '边缘端（树莓派）'
+      return '树莓派边缘端'
     default:
       return props.model.profile ?? '—'
   }
@@ -164,15 +164,32 @@ function onSelect(): void {
 .model-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 12px;
+  padding: 18px 20px;
   background: var(--ip-panel);
   border: 1px solid var(--ip-line);
-  border-radius: var(--ip-radius);
-  box-shadow: var(--ip-inner);
+  border-radius: var(--ip-radius-lg);
+  box-shadow: var(--ip-shadow-card);
+  transition:
+    transform var(--ip-dur-fast) var(--ip-ease),
+    box-shadow var(--ip-dur-fast) var(--ip-ease),
+    border-color var(--ip-dur-fast) var(--ip-ease);
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ip-shadow-md);
+    border-color: var(--ip-primary-line);
+  }
 
   &--current {
     border-color: var(--ip-primary-line);
+    background:
+      radial-gradient(70% 90% at 100% 0%, rgba(15, 149, 95, 0.08) 0%, transparent 70%),
+      var(--ip-panel);
+
+    &:hover {
+      border-color: var(--ip-primary);
+    }
   }
 
   &--recommended {
@@ -193,13 +210,14 @@ function onSelect(): void {
   &__title-group {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 5px;
     min-width: 0;
   }
 
   &__name {
-    font-size: var(--ip-fs-sm);
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
     color: var(--ip-text);
     max-width: 100%;
   }
@@ -217,36 +235,42 @@ function onSelect(): void {
   }
 
   &__reason {
-    font-size: var(--ip-fs-xs);
+    font-size: 12.5px;
     color: var(--ip-warn);
   }
 
   &__metrics {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 5px 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 24px;
     margin: 0;
+    padding: 12px 0 0;
+    border-top: 1px solid var(--ip-line-soft);
 
     div {
       display: flex;
       align-items: baseline;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
       min-width: 0;
     }
 
     dt {
-      font-size: var(--ip-fs-xs);
+      font-size: 12.5px;
       color: var(--ip-text-3);
       flex: 0 0 auto;
+      white-space: nowrap;
     }
 
     dd {
       margin: 0;
-      font-size: var(--ip-fs-xs);
+      font-size: 13px;
       color: var(--ip-text);
       text-align: right;
       min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 
@@ -258,7 +282,7 @@ function onSelect(): void {
     display: flex;
     align-items: center;
     justify-content: flex-end;
-    padding-top: 6px;
+    padding-top: 12px;
     border-top: 1px solid var(--ip-line-soft);
   }
 
@@ -266,7 +290,11 @@ function onSelect(): void {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--ip-primary-weak);
     font-size: var(--ip-fs-xs);
+    font-weight: 600;
     color: var(--ip-primary-hover);
   }
 }

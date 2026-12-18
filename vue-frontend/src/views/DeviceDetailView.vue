@@ -256,7 +256,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--ip-gap);
-  padding: var(--ip-gap);
+  padding: 18px 28px 28px;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -267,7 +267,8 @@ onBeforeUnmount(() => {
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
-    padding: 8px 12px;
+    padding: 12px 18px;
+    border-radius: var(--ip-radius-lg);
   }
 
   &__identity {

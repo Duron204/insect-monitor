@@ -1,157 +1,131 @@
 /**
  * 设计令牌（Design Tokens）
- * 单一浅色主题（不再提供深色切换）：底色/面板/文字等颜色令牌直接挂在 :root。
- * 所有颜色 / 间距 / 字体均走 CSS 变量，组件里禁止硬编码色值。
+ * 视觉方向：「清新农业科技」—— 雾绿白画布 + 纯白圆角卡片 + 鲜绿主色，
+ * 琥珀与青蓝作为信号色；靠柔和的阴影层次、大留白与克制的彩色点缀建立现代感，
+ * 而不是深色侧轨与硬边框。
+ * 单一浅色主题：所有颜色 / 间距 / 字体均走 CSS 变量，组件里禁止硬编码色值。
  */
 
 :root {
   color-scheme: light;
 
-  /* ---- 底色与面板 ----
-     中性灰里只留一丝绿，层次靠"逐级变亮 + 细线"表达，不靠提高饱和度；
-     检测图放在浅底上，虫体与叶片的颜色判断更准。 */
-  --ip-bg: #f4f6f3;
-  --ip-bg-deep: #e9ede8;
+  /* ---- 画布与面板 ---- */
+  --ip-bg: #f4f8f5;          /* 雾绿白画布：清爽但不刺眼，检测图贴上去更干净 */
+  --ip-bg-deep: #e8f0ea;
   --ip-panel: #ffffff;
-  --ip-panel-2: #f7f9f6;
-  --ip-panel-3: #eef2ee;
+  --ip-panel-2: #f7faf8;
+  --ip-panel-3: #edf4ef;
   --ip-elevate: #ffffff;
 
-  /* ---- 线条（同色系、低对比，避免每块卡片都像贴了胶带） ---- */
-  --ip-line: #e2e8e1;
-  --ip-line-soft: #edf1ec;
-  --ip-line-strong: #c6d0c8;
+  /* ---- 线条（浅而柔和，边界交给留白与阴影） ---- */
+  --ip-line: #e2ece6;
+  --ip-line-soft: #eef5f0;
+  --ip-line-strong: #c3d5c9;
+  --ip-border: #e2ece6;
 
   /* ---- 文字 ---- */
-  --ip-text: #16201b;
-  --ip-text-2: #4a5a51;
-  --ip-text-3: #77857c;
+  --ip-text: #10261b;
+  --ip-text-2: #3f594b;
+  --ip-text-3: #6f8779;
   --ip-text-inv: #ffffff;
 
-  /* ---- 主色（苔绿） ---- */
-  --ip-primary: #1f6b4a;
-  --ip-primary-hover: #27855c;
-  --ip-primary-active: #175a3d;
-  --ip-primary-weak: rgba(31, 107, 74, 0.1);
-  --ip-primary-line: rgba(31, 107, 74, 0.34);
-  --ip-primary-glow: rgba(33, 138, 82, 0.18);
+  /* ---- 主色（鲜绿：鲜活、生长感，用于按钮、激活态与关键数值） ---- */
+  --ip-primary: #0f955f;
+  --ip-primary-hover: #0b8452;
+  --ip-primary-active: #0a6e45;
+  --ip-primary-weak: rgba(15, 149, 95, 0.09);
+  --ip-primary-line: rgba(15, 149, 95, 0.34);
+  --ip-primary-glow: rgba(15, 149, 95, 0.26);
 
-  /* ---- 图表分类色板 ----
-     分类饼图/趋势线的系列色。与语义色分开：图表需要的是
-     "彼此可区分"，而语义色承担"对错高低"的含义，混用会误导读图。
-     按"绿→青→蓝→紫→粉→橙"拉开色相，前四色两两 ΔE 足够大，
-     相邻扇区不会糊成一片。 */
-  --ip-chart-1: #1f6b4a;
-  --ip-chart-2: #2b8fa3;
-  --ip-chart-3: #b9761a;
-  --ip-chart-4: #2f6bb8;
-  --ip-chart-5: #7a4fb8;
-  --ip-chart-6: #b24a63;
-  --ip-chart-7: #2f8a80;
-  --ip-chart-8: #7a8f2e;
+  /* ---- 信号色（暖琥珀：只在需要"看一眼"的地方出现） ---- */
+  --ip-accent: #f0a020;
+  --ip-accent-soft: rgba(240, 160, 32, 0.15);
+
+  /* ---- 左侧导航轨（浅色：现代 SaaS 的白底细边侧栏） ---- */
+  --ip-rail: #ffffff;
+  --ip-rail-2: #e2ece6;
+  --ip-rail-line: #e8f0eb;
+  --ip-rail-text: #10261b;
+  --ip-rail-muted: #6f8779;
+  --ip-rail-hover: #f1f8f4;
+  --ip-rail-active: #e4f6ec;
+
+  /* ---- 图表分类色板：明快且彼此可区分，与语义色分开 ---- */
+  --ip-chart-1: #0f955f;
+  --ip-chart-2: #0ea5b7;
+  --ip-chart-3: #f0a020;
+  --ip-chart-4: #3b82f6;
+  --ip-chart-5: #8b5cf6;
+  --ip-chart-6: #ef5a6f;
+  --ip-chart-7: #65a30d;
+  --ip-chart-8: #64748b;
 
   /* ---- 告警（琥珀） ---- */
-  --ip-warn: #b9761a;
-  --ip-warn-weak: rgba(185, 118, 26, 0.12);
-  --ip-warn-line: rgba(185, 118, 26, 0.4);
+  --ip-warn: #d47a0c;
+  --ip-warn-weak: rgba(212, 122, 12, 0.11);
+  --ip-warn-line: rgba(212, 122, 12, 0.34);
 
   /* ---- 语义色 ---- */
-  --ip-danger: #c0392b;
-  --ip-danger-weak: rgba(192, 57, 43, 0.1);
-  --ip-info: #2f6bb8;
-  --ip-info-weak: rgba(47, 107, 184, 0.1);
-  --ip-ok: #1f6b4a;
+  --ip-danger: #e5484d;
+  --ip-danger-weak: rgba(229, 72, 77, 0.1);
+  --ip-info: #2f7cf6;
+  --ip-info-weak: rgba(47, 124, 246, 0.1);
+  --ip-ok: #0f955f;
+  --ip-success: #0f955f;
 
-  /* ---- 叠层 / 阴影（克制，不用彩色大渐变） ---- */
-  --ip-shadow-sm: 0 1px 2px rgba(22, 32, 27, 0.06);
-  --ip-shadow-md: 0 20px 44px -26px rgba(22, 32, 27, 0.3);
-  --ip-inner: inset 0 1px 0 rgba(255, 255, 255, 0.75);
-  --ip-mask: rgba(22, 32, 27, 0.42);
+  /* ---- 叠层 / 阴影（柔和、有层次，不脏） ---- */
+  --ip-shadow-sm: 0 1px 2px rgba(16, 38, 27, 0.05);
+  --ip-shadow-md: 0 18px 42px -18px rgba(16, 38, 27, 0.22), 0 2px 8px rgba(16, 38, 27, 0.05);
+  --ip-inner: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --ip-mask: rgba(10, 28, 20, 0.42);
 
-  /* ---- 品牌层：渐变主色 + 玻璃高光 + 焦点环（登录页与品牌块共用） ---- */
-  --ip-primary-grad: linear-gradient(135deg, #34b374 0%, #1f6b4a 55%, #175f39 100%);
-  --ip-brand-tile: linear-gradient(150deg, rgba(33, 138, 82, 0.24) 0%, rgba(33, 138, 82, 0.07) 52%, rgba(255, 255, 255, 0.92) 100%);
-  --ip-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.55) 100%);
-  --ip-ring: 0 0 0 3px rgba(33, 138, 82, 0.18);
+  /* ---- 品牌层（登录页与品牌块共用） ---- */
+  --ip-primary-grad: linear-gradient(135deg, #1bbd7c 0%, #0f955f 55%, #0a744b 100%);
+  --ip-brand-tile: linear-gradient(150deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.06) 100%);
+  --ip-glass: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.92) 100%);
+  --ip-ring: 0 0 0 4px rgba(15, 149, 95, 0.16);
 
   /* ---- 尺寸 ---- */
   --ip-radius: 10px;
   --ip-radius-sm: 8px;
-  --ip-radius-lg: 18px;
-  --ip-radius-xl: 22px;
-  --ip-shadow-card: 0 1px 2px rgba(16, 24, 20, 0.04), 0 18px 44px -30px rgba(16, 24, 20, 0.26);
-  --ip-gap: 12px;
-  --ip-gap-lg: 18px;
-  --ip-gap-xl: 24px;
-  --ip-header-h: 60px;
-  --ip-sidebar-w: 208px;
+  --ip-radius-lg: 16px;
+  --ip-radius-xl: 20px;
+  --ip-shadow-card: 0 1px 2px rgba(16, 38, 27, 0.04), 0 8px 24px -14px rgba(16, 38, 27, 0.1);
+  --ip-gap: 16px;
+  --ip-gap-lg: 20px;
+  --ip-gap-xl: 28px;
+  --ip-header-h: 64px;
+  --ip-sidebar-w: 240px;
   --ip-sidebar-w-collapsed: 76px;
 
-  /* ---- 字号体系 ----
-     此前组件里到处硬编码 9/10/12px（实测历史页有 530 个 12px 元素、
-     看板有 48 个 9px 元素），全站偏小且没有层级。
-     现在统一走令牌，并且**以 12px 为下限**，不再出现 9/10px。
-     注意：这些令牌只在 :root 声明一次即可，浅色主题同样命中。
-
-     clamp() 说明：投影（低 DPI 大画面）与高 DPI 系统缩放（125%/150%）
-     两种场景下，绝对 px 字号都会失真——前者整体过小，后者可能超出
-     预期比例。clamp() 让字号随视口在 [下限, 上限] 间平滑变化，
-     下限保证可读性、上限防止失控。语义：clamp(下限, 首选值, 上限)。 */
-  --ip-fs-hero: clamp(24px, 1.5vw + 12px, 34px);  /* 看板/统计里的大数字 */
-  --ip-fs-page: clamp(18px, 0.6vw + 10px, 22px);  /* 页面标题 */
-  --ip-fs-title: clamp(15px, 0.3vw + 11px, 17px); /* 卡片标题 */
-  --ip-fs-body: clamp(13px, 0.25vw + 10px, 15px); /* 正文、表格 */
-  --ip-fs-sm: clamp(12px, 0.2vw + 10px, 14px);     /* 次要正文 */
-  --ip-fs-xs: 12px;     /* 元信息（下限，不再缩小） */
+  /* ---- 字号体系（12.5px 为可读下限，页面级标题拉开层级） ---- */
+  --ip-fs-hero: clamp(30px, 1.8vw + 12px, 40px);
+  --ip-fs-page: clamp(21px, 0.6vw + 12px, 26px);
+  --ip-fs-title: clamp(15px, 0.3vw + 11px, 17px);
+  --ip-fs-md: clamp(14px, 0.3vw + 11px, 16px);
+  --ip-fs-body: clamp(13.5px, 0.2vw + 11px, 15px);
+  --ip-fs-sm: clamp(13px, 0.2vw + 10px, 14px);
+  --ip-fs-xs: 12.5px;
   --ip-lh-tight: 1.25;
   --ip-lh: 1.55;
 
-  /* 触控目标最小高度：田间用手机操作，过小的按钮会频繁误触 */
+  /* 触控目标最小高度 */
   --ip-touch: 40px;
 
   /* ---- 字体 ---- */
-  --ip-font: 'Inter', 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Hiragino Sans GB', system-ui,
-    -apple-system, sans-serif;
-  --ip-font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, 'Liberation Mono',
-    Menlo, monospace;
+  --ip-font: 'Inter', 'HarmonyOS Sans SC', 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC',
+    'Hiragino Sans GB', system-ui, -apple-system, sans-serif;
+  --ip-font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Code', 'SFMono-Regular', Consolas,
+    'Liberation Mono', Menlo, monospace;
 
-  /* ---- 动效（尊重 prefers-reduced-motion，见 base.scss） ---- */
-  --ip-dur-fast: 120ms;
-  --ip-dur: 200ms;
+  /* ---- 动效 ---- */
+  --ip-dur-fast: 140ms;
+  --ip-dur: 220ms;
   --ip-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
-  /* ---- 断点体系 ----
-     注意：本系统只支持电脑端（≥1024px），但"电脑端"不等于"固定一种宽度"。
-     投影仪 1280×720、笔记本 1366×768、2K/4K 屏 + 125%/150% 系统缩放，
-     都属于电脑端场景，都需要布局适配。
 
-     断点语义（对应"窗口变窄时逐级收栏"，与手机端无关）：
-     - <xl(1680)：宽松四栏收三栏
-     - <lg(1440)：三栏布局开始压缩
-     - <md(1280)：本档为此前的空档（1024–1279 完全无适配，
-       而 1366×768 的可用宽度约 1326px 正落在此区间），
-       多栏页面在此收为单列堆叠
-     - <sm(1024)：不支持的窄屏，只保证不横向溢出
-  ------------------------------------------------------------------ */
+  /* ---- 断点（电脑端 ≥1024px 四档） ---- */
   --ip-bp-sm: 1024px;
   --ip-bp-md: 1280px;
   --ip-bp-lg: 1440px;
   --ip-bp-xl: 1680px;
 }
-
-
-/* ---- 断点与适配说明（2026-11-11 修订） ----
-   此前版本曾在此声明"本系统只在电脑上使用，不需要分辨率适配"——
-   该结论混淆了"手机端适配"（确实不做，< 1024 不支持）与
-   "多分辨率/缩放适配"（必须做：投影 1280×720、笔记本 1366×768、
-   2K 屏 + 125%/150% 系统缩放都是电脑端场景）。
-
-   正确口径：
-   1. 支持宽度 ≥ 1024px 的所有电脑端视口，四档断点见上方令牌
-      （--ip-bp-sm/md/lg/xl），1024–1279 档为本轮补齐（此前为空档）。
-   2. 字号令牌已 clamp() 化，随视口平滑缩放且保住 12px 可读下限。
-   3. DetectView / DashboardView / SpeciesView 等 @media 是
-      "窗口变窄时的逐级收栏"，服务以上断点，与手机端无关。
-   4. 画布类组件（DetectionCanvas/图表）需随容器尺寸重算内部
-      分辨率（ResizeObserver + devicePixelRatio），防止画框偏移。
------------------------------------------------------------ */
-

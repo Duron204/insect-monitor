@@ -135,9 +135,10 @@ function reset(): void {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
-  padding: 10px 12px;
+  padding: 16px 20px;
+  border-radius: var(--ip-radius-lg);
 
   &__fields {
     display: flex;
@@ -149,8 +150,13 @@ function reset(): void {
   &__field {
     display: flex;
     flex-direction: column;
-    gap: 3px;
+    gap: 5px;
     min-width: 140px;
+
+    .ip-label {
+      font-weight: 600;
+      color: var(--ip-text-2);
+    }
 
     &--wide {
       min-width: 320px;
@@ -164,8 +170,11 @@ function reset(): void {
   }
 
   &__total {
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--ip-panel-2);
     font-size: var(--ip-fs-xs);
-    color: var(--ip-text-3);
+    color: var(--ip-text-2);
   }
 }
 
