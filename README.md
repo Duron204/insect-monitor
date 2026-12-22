@@ -1,5 +1,7 @@
 # 害虫与病虫害识别监测系统
 
+[English](README.en.md) | 简体中文
+
 ![项目预览](docs/docimg/hero.png)
 
 **一台树莓派，看住一片田。** 树莓派 5 在田间定时拍照，YOLO11s 在本地识别 15 类害虫，把结果与照片上报到中心端；中心端负责任务、告警、统计、报告与设备管理。可选温湿度采集与 LoRa 470MHz 接收端接口（默认关闭，设备到货后启用；LoRa 设备侧编解码/发送端不在本仓库）。
@@ -15,11 +17,14 @@
 
 1. 在 GitHub Releases 下载 `insect-monitor-<日期>.zip` 并解压。
    离线包已包含后端源码、前端构建产物 `vue-frontend/dist/`、模型权重 `weights/` 与启动脚本。
-2. 安装轻量依赖（只有 ONNX Runtime，约 250 MB，不需要 PyTorch）：
+2. 安装依赖：
+   - 默认模型 `weights/insect-yolo11s.pt`（PyTorch）：
 
-   ```powershell
-   python -m pip install -r requirements.txt
-   ```
+     ```powershell
+     python -m pip install -r requirements-torch.txt
+     ```
+
+   - 或改用轻量 ONNX 模型（约 250 MB，不需要 PyTorch）：安装 `python -m pip install -r requirements.txt`，并把 `config.yaml` 的 `inference.default_model` 改为 `weights/edge/insect-yolo11s-640.onnx`
 
 3. 启动：
 
@@ -28,9 +33,6 @@
    ```
 
    浏览器打开 <http://127.0.0.1:8000>（首次加载模型需要几秒）。`serve_frontend: true` 时后端同源托管 `vue-frontend/dist`，不需要另起前端服务。
-
-> 默认 `config.yaml` 使用 `weights/edge/insect-yolo11s-640.onnx`（ONNX Runtime，CPU 可跑）。
-> 想改用 PyTorch `.pt` 模型：`python -m pip install -r requirements-torch.txt`，再把 `config.yaml` 的 `inference.default_model` 改为 `weights/insect-yolo11s.pt`。
 
 ### 方式 B：从源码运行（开发者）
 
@@ -93,7 +95,7 @@ cd deploy && sudo bash setup-pi.sh --center-url http://<中心IP>:8000
 | 段 | 关键项 | 说明 |
 |---|---|---|
 | `server` | `host` / `port` / `serve_frontend` / `edge_mode` | 边缘端 `host` 用 `0.0.0.0`，手机才连得进 |
-| `inference` | `backend: auto` / `default_model` | 默认指向 `.onnx`；`auto` 按权重后缀选 onnx/torch |
+| `inference` | `backend: auto` / `default_model` | 默认指向 `.pt`；`auto` 按权重后缀选 onnx/torch |
 | `database` | `url` | 默认 `sqlite:///./backend/data/app.db`，WAL 模式 |
 | `storage` | `uploads_dir` / `outputs_dir` / `retention_days` | 产物留存与清理（启动清理默认关闭） |
 | `security` / `agent` | JWT、设备配对、Ed25519 | 设备令牌与登出失效（`tv`） |
@@ -127,7 +129,7 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 - **前端改了没生效**：`npm run build` 后刷新；首页响应是 `no-cache`，静态资源带 hash。
 - **推理很慢**：树莓派优先用 `.onnx`；`.pt` 需 torch，首次加载约数秒。
 - **数据库锁**：只跑一个后端实例；备份时连 `app.db-wal` 一起拷。
-- **提示模型未加载**：确认 `weights/` 下有对应权重文件；默认 `.onnx` 需要 `onnxruntime`，`.pt` 需要 PyTorch（`requirements-torch.txt`）。
+- **提示模型未加载**：确认 `weights/` 下有对应权重文件；默认 `.pt` 需要 PyTorch（`requirements-torch.txt`），`.onnx` 需要 `onnxruntime`。
 
 ## 9. 许可证
 
