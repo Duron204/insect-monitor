@@ -135,4 +135,4 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 
 - **项目代码**：[MIT](LICENSE)。
 - **模型权重**：随 Releases / 离线包分发的 YOLO 权重（`weights/insect-yolo11s.pt`、`weights/edge/*.onnx` 及 `corn-yolov8n` 系列，其中玉米模型为第三方训练产物）由 [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO11 / YOLOv8 工具链训练并导出。Ultralytics 采用 AGPL-3.0 授权；除非另行取得 Ultralytics 商业授权，这些模型权重及其 ONNX 导出版本按 **AGPL-3.0** 条款分发。商业或闭源使用前请先确认 Ultralytics 的许可义务。
-- **训练数据**：`datasets/` 不随仓库或发布包分发。15 类害虫数据来自第三方教学/网络数据集 InsectPest_SIXU（`datasets/insect/label_name.py` 保留了原作者署名）；11 类玉米病害数据来自第三方网络数据集（Roboflow 导出格式）。这些图像仅用于本项目模型训练与研究，上游数据集的再分发许可尚未完全确认；如要重新分发或商用，请自行核实并取得相应授权。
+- **训练数据**：`datasets/` 不随仓库或发布包分发。15 类害虫数据来自第三方教学/网络数据集 InsectPest_SIXU，原作者为「思绪无限」（sixuwuxian，博客园 <https://www.cnblogs.com/sixuwuxian/>；其 `label_name.py` 署名文件随数据集提供，因 `datasets/` 不入库故在此注明）；11 类玉米病害数据来自第三方网络数据集（Roboflow 导出格式）。这些图像仅用于本项目模型训练与研究，上游数据集的再分发许可尚未完全确认；如要重新分发或商用，请自行核实并取得相应授权。

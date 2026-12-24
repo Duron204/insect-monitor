@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE_FILES = [
-    "README.md", "LICENSE", "config.yaml", "start_all.py",
+    "README.md", "README.en.md", "LICENSE", "config.yaml", "start_all.py",
     "requirements.txt", "requirements-torch.txt",
 ]
 INCLUDE_DIRS = ["backend/app", "vue-frontend/dist", "deploy", "scripts", "docs"]
@@ -96,7 +96,10 @@ def main() -> int:
 
     size_mb = out.stat().st_size / 1024 / 1024
     print(f"已生成 {out}（{added} 个文件，{size_mb:.1f} MB）")
-    print("解压后：python -m pip install -r requirements.txt → python start_all.py")
+    print(
+        "解压后：默认模型（PyTorch .pt）执行 python -m pip install -r requirements-torch.txt；"
+        "改用 ONNX 则执行 python -m pip install -r requirements.txt 并修改 config.yaml 的 default_model → python start_all.py"
+    )
     return 0
 
 
