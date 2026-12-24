@@ -20,9 +20,9 @@ database:
 
 inference:
   backend: auto            # auto | onnx | torch | ncnn | rknn | hailo
-                           # auto：.onnx 走 onnxruntime、.pt 走 torch；默认权重是 .onnx，只装 requirements.txt 即可运行
+                           # auto：.onnx 走 onnxruntime、.pt 走 torch；默认权重为 .pt，需安装 requirements-torch.txt
   default_model: weights/insect-yolo11s.pt
-                           # 想用 PyTorch GPU 推理可改为 weights/insect-yolo11s.pt 并安装 requirements-torch.txt
+                           # 如需轻量 ONNX 运行（不装 PyTorch），改为 weights/edge/insect-yolo11s-640.onnx 并安装 requirements.txt
   conf: 0.25
   iou: 0.5
   imgsz: 640

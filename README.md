@@ -24,7 +24,7 @@
      python -m pip install -r requirements-torch.txt
      ```
 
-   - 或改用轻量 ONNX 模型（约 250 MB，不需要 PyTorch）：安装 `python -m pip install -r requirements.txt`，并把 `config.yaml` 的 `inference.default_model` 改为 `weights/edge/insect-yolo11s-640.onnx`
+   - 或改用轻量 ONNX 模型（约 38 MB，不需要 PyTorch）：安装 `python -m pip install -r requirements.txt`，并把 `config.yaml` 的 `inference.default_model` 改为 `weights/edge/insect-yolo11s-640.onnx`（树莓派模板 `deploy/config.pi.yaml` 默认就是该 ONNX 模型）
 
 3. 启动：
 
@@ -39,8 +39,8 @@
 前提：Python 3.10+；Node.js 20.19+ 或 22.12+（仅构建前端时需要）。
 
 ```powershell
-# 1) 后端依赖（轻量 ONNX；要跑 .pt 则改装 requirements-torch.txt）
-python -m pip install -r requirements.txt
+# 1) 后端依赖：默认 .pt 模型需要 PyTorch；若改用轻量 ONNX，改装 requirements.txt 并修改 config.yaml 的 default_model
+python -m pip install -r requirements-torch.txt
 
 # 2) 前端构建（仓库不含 dist/，只需一次；改前端后重跑）
 cd vue-frontend
@@ -120,8 +120,8 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 
 ## 7. 文档
 
-- [模块地图](docs/模块地图.md)：代码结构导览（后端路由/服务、前端、部署脚本、数据流）
-- [部署文档](docs/部署文档.md)：安装依赖、启动、验证的简明步骤
+- [模块地图](docs/模块地图.md)：代码结构导览（后端路由/服务、前端、部署脚本、数据流）｜[English](docs/module-map.en.md)
+- [部署文档](docs/部署文档.md)：安装依赖、启动、验证的简明步骤｜[English](docs/deployment.en.md)
 
 ## 8. 常见问题
 
@@ -131,6 +131,8 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite(WAL) / YOLO11s（ONNX Runtime，�
 - **数据库锁**：只跑一个后端实例；备份时连 `app.db-wal` 一起拷。
 - **提示模型未加载**：确认 `weights/` 下有对应权重文件；默认 `.pt` 需要 PyTorch（`requirements-torch.txt`），`.onnx` 需要 `onnxruntime`。
 
-## 9. 许可证
+## 9. 许可证与第三方声明
 
-[MIT](LICENSE)
+- **项目代码**：[MIT](LICENSE)。
+- **模型权重**：随 Releases / 离线包分发的 YOLO 权重（`weights/insect-yolo11s.pt`、`weights/edge/*.onnx` 及 `corn-yolov8n` 系列，其中玉米模型为第三方训练产物）由 [Ultralytics](https://github.com/ultralytics/ultralytics) YOLO11 / YOLOv8 工具链训练并导出。Ultralytics 采用 AGPL-3.0 授权；除非另行取得 Ultralytics 商业授权，这些模型权重及其 ONNX 导出版本按 **AGPL-3.0** 条款分发。商业或闭源使用前请先确认 Ultralytics 的许可义务。
+- **训练数据**：`datasets/` 不随仓库或发布包分发。15 类害虫数据来自第三方教学/网络数据集 InsectPest_SIXU（`datasets/insect/label_name.py` 保留了原作者署名）；11 类玉米病害数据来自第三方网络数据集（Roboflow 导出格式）。这些图像仅用于本项目模型训练与研究，上游数据集的再分发许可尚未完全确认；如要重新分发或商用，请自行核实并取得相应授权。
