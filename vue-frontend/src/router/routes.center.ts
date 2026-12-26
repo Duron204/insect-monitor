@@ -12,7 +12,7 @@ export const centerRoutes: RouteRecordRaw[] = [
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { public: true, title: '登录' }
+    meta: { public: true, titleKey: 'page.login' }
   },
   {
     path: '/',
@@ -23,37 +23,37 @@ export const centerRoutes: RouteRecordRaw[] = [
         path: 'detect',
         name: 'detect',
         component: () => import('@/views/DetectView.vue'),
-        meta: { title: '检测台', icon: 'Aim' }
+        meta: { titleKey: 'nav.detect.title', icon: 'Aim' }
       },
       {
         path: 'history',
         name: 'history',
         component: () => import('@/views/HistoryView.vue'),
-        meta: { title: '历史记录', icon: 'Files' }
+        meta: { titleKey: 'nav.history.title', icon: 'Files' }
       },
       {
         path: 'dashboard',
         name: 'dashboard',
         component: () => import('@/views/DashboardView.vue'),
-        meta: { title: '统计看板', icon: 'DataLine' }
+        meta: { titleKey: 'nav.dashboard.title', icon: 'DataLine' }
       },
       {
         path: 'alerts',
         name: 'alerts',
         component: () => import('@/views/AlertsView.vue'),
-        meta: { title: '告警中心', icon: 'Bell' }
+        meta: { titleKey: 'nav.alerts.title', icon: 'Bell' }
       },
       {
         path: 'models',
         name: 'models',
         component: () => import('@/views/ModelsView.vue'),
-        meta: { title: '模型管理', icon: 'Cpu' }
+        meta: { titleKey: 'nav.models.title', icon: 'Cpu' }
       },
       {
         path: 'species',
         name: 'species',
         component: () => import('@/views/SpeciesView.vue'),
-        meta: { title: '知识库', icon: 'Notebook' }
+        meta: { titleKey: 'nav.species.title', icon: 'Notebook' }
       },
       {
         // 挂在账号下的树莓派（田里的盒子）。注意 `device` 这个 path 已被
@@ -61,14 +61,14 @@ export const centerRoutes: RouteRecordRaw[] = [
         path: 'devices',
         name: 'devices',
         component: () => import('@/views/DevicesView.vue'),
-        meta: { title: '我的设备', icon: 'Devices' }
+        meta: { titleKey: 'nav.devices.title', icon: 'Devices' }
       },
       {
         // 从列表点进来的详情页，**不进侧栏**（侧栏高亮靠 route.name）
         path: 'devices/:id',
         name: 'device-detail',
         component: () => import('@/views/DeviceDetailView.vue'),
-        meta: { title: '设备详情', icon: 'Devices' }
+        meta: { titleKey: 'page.deviceDetail', icon: 'Devices' }
       }
     ]
   },
@@ -76,7 +76,7 @@ export const centerRoutes: RouteRecordRaw[] = [
     path: '/:pathMatch(.*)*',
     name: 'not-found',
     component: () => import('@/views/NotFoundView.vue'),
-    meta: { public: true, title: '页面不存在' }
+    meta: { public: true, titleKey: 'page.notFound' }
   }
 ]
 

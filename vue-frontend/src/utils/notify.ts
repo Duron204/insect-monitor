@@ -1,6 +1,7 @@
 import { h } from 'vue'
 import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import type { NormalizedError } from '@/api/client'
+import { t } from '@/i18n'
 
 /**
  * 统一提示入口。
@@ -59,8 +60,8 @@ export interface ConfirmOptions {
 export async function confirmAction(options: ConfirmOptions): Promise<boolean> {
   try {
     await ElMessageBox.confirm(options.message, options.title, {
-      confirmButtonText: options.confirmText ?? '确认',
-      cancelButtonText: options.cancelText ?? '取消',
+      confirmButtonText: options.confirmText ?? t('common.confirm'),
+      cancelButtonText: options.cancelText ?? t('common.cancel'),
       type: options.danger ? 'warning' : 'info',
       customClass: 'ip-confirm',
       draggable: true,

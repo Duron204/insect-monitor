@@ -1,54 +1,58 @@
 <template>
   <MobileShell title="" :tabs="false">
+    <template #action><LanguageSwitcher /></template>
+
     <section class="login">
       <div class="login__brand">
         <span class="login__mark">病</span>
         <div>
-          <h1 class="login__title">害虫与病虫害识别监测</h1>
-          <p class="login__en">PEST &amp; DISEASE RECOGNITION &amp; MONITORING</p>
+          <h1 class="login__title">{{ t('app.shortTitle') }}</h1>
+          <p v-if="locale !== 'en'" class="login__en">PEST &amp; DISEASE RECOGNITION &amp; MONITORING</p>
         </div>
       </div>
-      <p class="login__hint">用电脑端同一个账号登录；登录后手机就能看告警和历史。</p>
+      <p class="login__hint">{{ t('login.mobileHint') }}</p>
 
       <form class="login__form" @submit.prevent="submit">
-        <label class="login__label" for="m-username">用户名</label>
+        <label class="login__label" for="m-username">{{ t('login.username') }}</label>
         <input
           id="m-username"
           v-model.trim="username"
           class="login__input"
           type="text"
           autocomplete="username"
-          placeholder="请输入用户名"
+          :placeholder="t('login.usernamePlaceholder')"
           :disabled="submitting"
         />
 
-        <label class="login__label" for="m-password">密码</label>
+        <label class="login__label" for="m-password">{{ t('login.password') }}</label>
         <input
           id="m-password"
           v-model="password"
           class="login__input"
           type="password"
           autocomplete="current-password"
-          placeholder="请输入密码"
+          :placeholder="t('login.passwordPlaceholder')"
           :disabled="submitting"
         />
 
         <p v-if="error" class="login__error" role="alert">{{ error }}</p>
 
         <button class="login__submit" type="submit" :disabled="submitting || !username || !password">
-          {{ submitting ? '登录中…' : '登录' }}
+          {{ submitting ? t('login.submitting') : t('login.submit') }}
         </button>
       </form>
 
-      <p class="login__tip">打不开或提示连不上：确认手机和电脑在同一个 Wi-Fi，且电脑上已启动服务。</p>
+      <p class="login__tip">{{ t('login.mobileTip') }}</p>
     </section>
   </MobileShell>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import MobileShell from '@/components/mobile/MobileShell.vue'
+import { locale, t } from '@/i18n'
 import { useUserStore } from '@/stores/user'
 import { getToken } from '@/api/client'
 import { handSessionToApp } from '@/composables/useAndroidBridge'
@@ -61,6 +65,11 @@ const username = ref('')
 const password = ref('')
 const error = ref('')
 const submitting = ref(false)
+
+/* Error text is stored already translated, so drop it when the language changes */
+watch(locale, () => {
+  error.value = ''
+})
 
 function safeRedirect(): string {
   const raw = route.query.redirect
@@ -82,7 +91,7 @@ async function submit(): Promise<void> {
     await router.replace(safeRedirect())
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    error.value = /401|用户名或密码/.test(message) ? '用户名或密码不正确' : message
+    error.value = /401|用户名或密码/.test(message) ? t('login.error.badCredentials') : message
   } finally {
     submitting.value = false
   }

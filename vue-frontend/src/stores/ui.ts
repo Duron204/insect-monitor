@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '@/i18n'
 import { readString, writeString } from '@/utils/storage'
 import type { DetectionSocketState } from '@/types'
 
@@ -56,21 +57,21 @@ export const useUiStore = defineStore('ui', () => {
   const liveSocketLabel = computed(() => {
     switch (liveSocketState.value) {
       case 'idle':
-        return '未启用'
+        return t('header.live.idle')
       case 'connecting':
-        return '连接中'
+        return t('header.live.connecting')
       case 'open':
-        return '握手中'
+        return t('header.live.open')
       case 'ready':
-        return '实时在线'
+        return t('header.live.ready')
       case 'reconnecting':
-        return '重连中'
+        return t('header.live.reconnecting')
       case 'closed':
-        return '已断开'
+        return t('header.live.closed')
       case 'error':
-        return '连接异常'
+        return t('header.live.error')
       default:
-        return '未知'
+        return t('header.live.unknown')
     }
   })
 

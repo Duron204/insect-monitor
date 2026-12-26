@@ -1,4 +1,5 @@
 import axios, { AxiosError, type AxiosInstance, type AxiosRequestConfig, type AxiosResponse } from 'axios'
+import { t } from '@/i18n'
 import type { ApiErrorShape } from '@/types'
 
 export const TOKEN_KEY = 'ip_token'
@@ -110,9 +111,9 @@ function flattenDetail(detail: unknown): string | null {
  * “Request failed with status code 502” —— 对使用者毫无指导意义
  * （真机上就出现过这个报错，排查成本很高）。这里换成可执行的提示。
  */
-const BACKEND_UNREACHABLE_HINT =
-  '无法连接后端服务。请确认已运行 start_all.py，且 8000 端口未被占用；' +
-  '若使用单端口模式，请确认已在 vue-frontend 下执行 npm run build 生成 dist。'
+function backendUnreachableHint(): string {
+  return t('api.unreachable')
+}
 
 function isGatewayStatus(status: number | null): boolean {
   return status === 502 || status === 503 || status === 504
@@ -145,12 +146,12 @@ export function normalizeError(error: unknown): NormalizedError {
       fromDetail ??
       (typeof payload?.message === 'string' ? payload.message : null) ??
       (isGatewayStatus(status)
-        ? `${BACKEND_UNREACHABLE_HINT}（HTTP ${status}）`
+        ? t('api.unreachableStatus', { hint: backendUnreachableHint(), status })
         : error.code === 'ECONNABORTED'
-          ? '请求超时，请检查后端服务是否运行'
+          ? t('api.timeout')
           : error.request && !error.response
-            ? BACKEND_UNREACHABLE_HINT
-            : error.message || '请求失败')
+            ? backendUnreachableHint()
+            : error.message || t('api.requestFailed'))
     return { status, message, unauthorized: status === 401, raw: error }
   }
   if (error instanceof Error) {
@@ -298,7 +299,7 @@ export function upload<T>(
           flattenDetail(detail) ??
           (payload as ApiErrorShape | null)?.message ??
           (isGatewayStatus(xhr.status)
-            ? `${BACKEND_UNREACHABLE_HINT}（HTTP ${xhr.status}）`
+            ? t('api.unreachableStatus', { hint: backendUnreachableHint(), status: xhr.status })
             : `上传失败（HTTP ${xhr.status}）`),
         unauthorized: xhr.status === 401,
         raw: payload

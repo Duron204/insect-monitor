@@ -68,7 +68,7 @@ Python 3.10+ / FastAPI / SQLAlchemy 2 + SQLite (WAL) / YOLO11s (ONNX Runtime, op
 - Closed-set model: unknown pests are mapped to the closest trained class and marked `uncertain`.
 - Heavy occlusion or clustered insects can undercount; quality warnings are shown instead of editing images.
 - LoRa is receive-side only (`POST /api/lora/detection`); environmental sensors support `mock` / `sht31` (Linux only), BME280 is not implemented.
-- The web UI is currently Chinese-only.
+- The web UI is Chinese by default. English is available for the login page, navigation and header; other pages are still Chinese-only.
 - No blockchain, no external verification of results.
 
 ## 5. Documentation

@@ -10,6 +10,8 @@ import {
   ElPopover
 } from 'element-plus'
 import AccountDialog from '@/components/common/AccountDialog.vue'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
+import { t, type MessageKey } from '@/i18n'
 import { IS_EDGE } from '@/role'
 import { useModelsStore } from '@/stores/models'
 import { useUiStore } from '@/stores/ui'
@@ -27,25 +29,25 @@ const user = useUserStore()
 const accountOpen = ref(false)
 
 const pageTitle = computed(() => {
-  const title = route.meta.title
-  return typeof title === 'string' && title.length > 0 ? title : '害虫与病虫害识别监测系统'
+  return t(route.meta.titleKey ?? 'app.title')
 })
 
 /** 标题下的一行说明：让每个页面一眼知道"这页是干什么的" */
-const PAGE_SUB: Record<string, string> = {
-  detect: '拍照识别 · 记录虫情',
-  history: '检测记录 · 报告导出',
-  dashboard: '虫情趋势 · 分类分布',
-  alerts: '阈值告警 · 处置进度',
-  models: '模型注册 · 切换与对比',
-  species: '识别对象 · 防治要点',
-  devices: '已绑定树莓派 · 实时画面',
-  device: '本机运行状态'
+const PAGE_SUB: Record<string, MessageKey> = {
+  detect: 'header.subtitle.detect',
+  history: 'header.subtitle.history',
+  dashboard: 'header.subtitle.dashboard',
+  alerts: 'header.subtitle.alerts',
+  models: 'header.subtitle.models',
+  species: 'header.subtitle.species',
+  devices: 'header.subtitle.devices',
+  device: 'header.subtitle.device'
 }
 
 const pageSub = computed(() => {
   const name = typeof route.name === 'string' ? route.name : ''
-  return PAGE_SUB[name] ?? ''
+  const key = PAGE_SUB[name]
+  return key ? t(key) : ''
 })
 
 const backendTone = computed<'ok' | 'warn' | 'err'>(() => {
@@ -54,23 +56,25 @@ const backendTone = computed<'ok' | 'warn' | 'err'>(() => {
 })
 
 const backendLabel = computed(() => {
-  if (models.healthLoading && !models.health) return '检测后端…'
-  if (!models.backendOnline) return '后端离线'
-  return models.modelLoaded ? '后端在线 · 模型已加载' : '后端在线 · 未加载模型'
+  if (models.healthLoading && !models.health) return t('header.backend.checking')
+  if (!models.backendOnline) return t('header.backend.offline')
+  return models.modelLoaded ? t('header.backend.ready') : t('header.backend.noModel')
 })
 
 const backendTooltip = computed(() => {
   const health = models.health
-  if (!health) return models.healthError ?? '无法连接 /api/health'
+  if (!health) return models.healthError ?? t('header.backend.unreachable')
   const lines = [
-    `版本 ${health.version}`,
-    `设备 ${health.device}${health.gpu_available ? ' · GPU 可用' : ' · CPU'}`,
-    `推理后端 ${health.backend}`,
-    `权重 ${health.model_path ?? '未加载'}`,
-    `类别 ${health.class_count ?? 0} 个`
+    t('header.backend.version', { value: health.version }),
+    t(health.gpu_available ? 'header.backend.deviceGpu' : 'header.backend.deviceCpu', {
+      value: health.device
+    }),
+    t('header.backend.engine', { value: health.backend }),
+    t('header.backend.weights', { value: health.model_path ?? t('header.model.notLoaded') }),
+    t('header.backend.classes', { count: health.class_count ?? 0 })
   ]
   if (health.fallback_reason) {
-    lines.push(`⚠ 后端已回退：${health.fallback_reason}`)
+    lines.push(t('header.backend.fellBack', { reason: health.fallback_reason }))
   }
   return lines.join('\n')
 })
@@ -79,17 +83,17 @@ const backendTooltip = computed(() => {
 const fallbackReason = computed(() => models.health?.fallback_reason ?? null)
 
 const backendAdvice = computed(() => {
-  if (models.healthLoading && !models.health) return '正在读取后端健康信息…'
+  if (models.healthLoading && !models.health) return t('header.backend.adviceChecking')
   if (!models.backendOnline) {
-    return '请确认后端服务已启动，然后点击下方按钮查看模型状态；若服务刚启动，稍候片刻即可恢复。'
+    return t('header.backend.adviceOffline')
   }
   if (fallbackReason.value) {
-    return '配置的推理后端未能启用，已自动回退；检测仍可进行，但速度或内存表现可能与预期不同。'
+    return t('header.backend.adviceFallback')
   }
   if (!models.modelLoaded) {
-    return '检测后端已在线但尚未加载推理权重，请前往模型管理选择并加载模型后再开始检测。'
+    return t('header.backend.adviceNoModel')
   }
-  return '检测后端与模型均正常，可直接前往检测台开始识别。'
+  return t('header.backend.adviceReady')
 })
 
 const modelName = computed(() => models.currentName)
@@ -105,7 +109,7 @@ const modelTooltip = computed(() => {
   const current = models.currentModel
   const lines: string[] = [models.currentPath ?? modelName.value]
   if (current) {
-    lines.push(`架构 ${current.arch}`)
+    lines.push(t('header.model.arch', { value: current.arch }))
     if (current.map50 !== null && current.map50 !== undefined) {
       lines.push(`mAP50 ${current.map50.toFixed(4)}`)
     }
@@ -133,14 +137,14 @@ async function onAccountLogout(): Promise<void> {
 
 async function logoutAndGoLogin(): Promise<void> {
   const ok = await confirmAction({
-    title: '退出登录',
-    message: '确认退出当前账号？未保存的检测结果不会自动保留。',
-    confirmText: '退出',
+    title: t('header.user.logout'),
+    message: t('header.user.logoutConfirm'),
+    confirmText: t('header.user.logoutConfirmButton'),
     danger: true
   })
   if (!ok) return
   await user.logout()
-  notifySuccess('已退出登录')
+  notifySuccess(t('header.user.loggedOut'))
   await router.replace({ name: 'login' })
 }
 
@@ -163,7 +167,7 @@ async function goDetect(): Promise<void> {
       <ElButton
         class="app-header__collapse"
         text
-        :aria-label="ui.sidebarCollapsed ? '展开导航栏' : '收起导航栏'"
+        :aria-label="ui.sidebarCollapsed ? t('header.expandNav') : t('header.collapseNav')"
         @click="ui.toggleSidebar()"
       >
         <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -184,7 +188,7 @@ async function goDetect(): Promise<void> {
     <div class="app-header__right">
       <!-- 状态读数条：把后端 / 实时通道 / 模型三组读数收进一个描边容器，
            像仪器面板的一排表头；读数本身仍是真实状态驱动。 -->
-      <div class="app-header__readouts" role="group" aria-label="系统状态">
+      <div class="app-header__readouts" role="group" :aria-label="t('header.systemStatus')">
       <!-- 后端与模型状态：点击读数展开完整信息与直接处置入口。
            注意内容只用文本插值渲染（不用 raw-content），避免服务端字符串被当作 HTML。 -->
       <ElPopover
@@ -197,22 +201,22 @@ async function goDetect(): Promise<void> {
           <button
             class="app-header__chip app-header__chip--action"
             type="button"
-            :aria-label="`后端状态：${backendLabel}，点击查看详情`"
+            :aria-label="t('header.backend.aria', { status: backendLabel })"
           >
             <span :class="stateClass(backendTone)" aria-hidden="true" />
             <span class="app-header__chip-text">{{ backendLabel }}</span>
           </button>
         </template>
         <div class="app-header-pop__body">
-          <p class="app-header-pop__title">后端状态 · {{ backendLabel }}</p>
+          <p class="app-header-pop__title">{{ t('header.backend.popTitle', { status: backendLabel }) }}</p>
           <p class="app-header-pop__text">{{ backendTooltip }}</p>
           <p class="app-header-pop__hint">{{ backendAdvice }}</p>
           <div class="app-header-pop__actions">
             <ElButton v-if="!IS_EDGE" size="small" type="primary" plain @click="goModels">
-              前往模型管理
+              {{ t('header.goModels') }}
             </ElButton>
             <ElButton v-else size="small" type="primary" plain @click="goDetect">
-              前往检测台
+              {{ t('header.goDetect') }}
             </ElButton>
           </div>
         </div>
@@ -234,14 +238,14 @@ async function goDetect(): Promise<void> {
             role="alert"
           >
             <span class="ip-dot ip-dot--warn" aria-hidden="true" />
-            <span class="app-header__chip-text">后端已回退</span>
+            <span class="app-header__chip-text">{{ t('header.fallback.chip') }}</span>
           </button>
         </template>
         <div class="app-header-pop__body">
-          <p class="app-header-pop__title">推理后端已回退</p>
+          <p class="app-header-pop__title">{{ t('header.fallback.title') }}</p>
           <p class="app-header-pop__text">{{ fallbackReason }}</p>
           <p class="app-header-pop__hint">
-            配置的推理后端未能启用，系统已自动回退到可用后端；不影响识别结果，但速度或内存占用可能不同。
+            {{ t('header.fallback.hint') }}
           </p>
         </div>
       </ElPopover>
@@ -256,16 +260,20 @@ async function goDetect(): Promise<void> {
           <button
             class="app-header__chip app-header__chip--action"
             type="button"
-            :aria-label="`实时通道状态：${ui.liveSocketLabel}，点击查看说明`"
+            :aria-label="t('header.live.aria', { status: ui.liveSocketLabel })"
           >
             <span :class="stateClass(ui.liveSocketTone)" aria-hidden="true" />
-            <span class="app-header__chip-text">实时通道 {{ ui.liveSocketLabel }}</span>
+            <span class="app-header__chip-text">{{
+              t('header.live.chip', { status: ui.liveSocketLabel })
+            }}</span>
           </button>
         </template>
         <div class="app-header-pop__body">
-          <p class="app-header-pop__title">实时通道 · {{ ui.liveSocketLabel }}</p>
+          <p class="app-header-pop__title">
+            {{ t('header.live.popTitle', { status: ui.liveSocketLabel }) }}
+          </p>
           <p class="app-header-pop__hint">
-            实时通道用于摄像头实时检测。未开启摄像头时显示“未启用”属正常；若摄像头已开启却一直重连，请检查是否在其他页面占用了实时通道或网络是否中断。
+            {{ t('header.live.hint') }}
           </p>
           <div class="app-header-pop__actions">
             <ElButton
@@ -275,7 +283,7 @@ async function goDetect(): Promise<void> {
               :disabled="route.name === 'detect'"
               @click="goDetect"
             >
-              前往检测台
+              {{ t('header.goDetect') }}
             </ElButton>
           </div>
         </div>
@@ -292,16 +300,16 @@ async function goDetect(): Promise<void> {
           <button
             class="app-header__chip app-header__chip--model app-header__chip--action"
             type="button"
-            :aria-label="`当前模型：${modelName}，点击查看详情`"
+            :aria-label="t('header.model.aria', { name: modelName })"
           >
             <span class="app-header__chip-text ip-truncate">{{ modelName }}</span>
           </button>
         </template>
         <div class="app-header-pop__body">
-          <p class="app-header-pop__title">当前模型 · {{ modelName }}</p>
+          <p class="app-header-pop__title">{{ t('header.model.popTitle', { name: modelName }) }}</p>
           <p class="app-header-pop__text">{{ modelTooltip }}</p>
           <p class="app-header-pop__hint">
-            切换模型会重新加载权重，通常需要数秒，期间新的检测请求可能短暂失败；建议等当前任务结束后再切换。
+            {{ t('header.model.hint') }}
           </p>
           <div class="app-header-pop__actions">
             <ElButton
@@ -311,15 +319,17 @@ async function goDetect(): Promise<void> {
               :disabled="route.name === 'models'"
               @click="goModels"
             >
-              前往模型管理
+              {{ t('header.goModels') }}
             </ElButton>
           </div>
         </div>
       </ElPopover>
       </div>
 
+      <LanguageSwitcher />
+
       <ElDropdown trigger="click" @command="handleCommand">
-        <button class="app-header__user" type="button" aria-label="打开用户菜单">
+        <button class="app-header__user" type="button" :aria-label="t('header.user.openMenu')">
           <ElAvatar :size="26" :src="user.avatarUrl || undefined">
             {{ user.initial }}
           </ElAvatar>
@@ -328,10 +338,14 @@ async function goDetect(): Promise<void> {
         <template #dropdown>
           <ElDropdownMenu>
             <ElDropdownItem disabled>
-              账号 ID {{ formatTaskNo(user.user?.id ?? null) }}
+              {{ t('header.user.accountId', { id: formatTaskNo(user.user?.id ?? null) }) }}
             </ElDropdownItem>
-            <ElDropdownItem v-if="!IS_EDGE" command="account">账号与密码</ElDropdownItem>
-            <ElDropdownItem v-if="!IS_EDGE" command="logout" divided>退出登录</ElDropdownItem>
+            <ElDropdownItem v-if="!IS_EDGE" command="account">{{
+              t('header.user.account')
+            }}</ElDropdownItem>
+            <ElDropdownItem v-if="!IS_EDGE" command="logout" divided>{{
+              t('header.user.logout')
+            }}</ElDropdownItem>
           </ElDropdownMenu>
         </template>
       </ElDropdown>
@@ -366,6 +380,10 @@ async function goDetect(): Promise<void> {
 
   &__left {
     gap: 14px;
+  }
+
+  &__right {
+    flex: 0 0 auto;
   }
 
   &__collapse {
@@ -411,6 +429,9 @@ async function goDetect(): Promise<void> {
     font-size: 12px;
     letter-spacing: 0.01em;
     color: var(--ip-text-3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   &__readouts {
@@ -570,7 +591,7 @@ async function goDetect(): Promise<void> {
     line-height: 1.65;
     color: var(--ip-text-2);
     white-space: pre-line;
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
 
   &__hint {

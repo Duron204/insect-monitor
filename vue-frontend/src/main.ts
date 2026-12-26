@@ -55,6 +55,7 @@ import '@/styles/refresh.scss'
 
 import App from './App.vue'
 import router from './router'
+import { i18n, t } from '@/i18n'
 import { setUnauthorizedHandler } from '@/api/client'
 import { useUiStore } from '@/stores/ui'
 import { notifyWarning } from '@/utils/notify'
@@ -62,6 +63,7 @@ import { notifyWarning } from '@/utils/notify'
 const app = createApp(App)
 
 app.use(createPinia())
+app.use(i18n)
 app.use(router)
 
 // 这里刻意**不做 `app.use(ElementPlus)` 全量注册**：
@@ -104,7 +106,7 @@ async function handleSessionExpired(): Promise<void> {
     const current = router.currentRoute.value
     // 已经在登录页（典型场景：登录接口本身返回 401）：既不提示"登录状态已失效"，也不重复跳转
     if (current.name === 'login') return
-    notifyWarning('登录状态已失效，请重新登录')
+    notifyWarning(t('header.user.sessionExpired'))
     try {
       await router.replace({
         name: 'login',

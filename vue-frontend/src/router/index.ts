@@ -1,6 +1,8 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { watch } from 'vue'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { getToken } from '@/api/client'
 import { useUserStore } from '@/stores/user'
+import { locale, t, type MessageKey } from '@/i18n'
 import { health } from '@/api/system'
 // 按运行期角色（window.__EDGE__，见 @/role）选出主机端或边缘端的路由表。
 // 单一构建产物：两张表都在同一个包里，由 IS_EDGE 在运行期二选一。
@@ -9,13 +11,24 @@ import { activeRoutes } from '@/router/routes.active'
 // 放在 activeRoutes 之前注册，路径互不重叠，桌面端行为不变。
 import { mobileRoutes } from '@/router/mobile.routes'
 
+declare module 'vue-router' {
+  interface RouteMeta {
+    titleKey?: MessageKey
+  }
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [...mobileRoutes, ...activeRoutes],
   scrollBehavior: () => ({ top: 0 })
 })
 
-const APP_TITLE = '害虫与病虫害识别监测系统'
+function updateDocumentTitle(to: RouteLocationNormalized): void {
+  const { titleKey } = to.meta
+  document.title = titleKey ? `${t(titleKey)} · ${t('app.title')}` : t('app.title')
+}
+
+watch(locale, () => updateDocumentTitle(router.currentRoute.value))
 
 let edgeLoginAttempt: Promise<boolean> | null = null
 
@@ -74,8 +87,7 @@ const CHUNK_ERROR = /dynamically imported module|Importing a module script faile
 const CHUNK_RELOAD_FLAG = 'ip_chunk_reload'
 
 router.afterEach((to) => {
-  const title = typeof to.meta.title === 'string' ? to.meta.title : ''
-  document.title = title ? `${title} · ${APP_TITLE}` : APP_TITLE
+  updateDocumentTitle(to)
   // 正常导航成功，说明上次的自动重载已经生效，清掉标记
   try {
     sessionStorage.removeItem(CHUNK_RELOAD_FLAG)

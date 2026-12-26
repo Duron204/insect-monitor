@@ -11,6 +11,7 @@ import {
   uploadAvatar as uploadAvatarApi
 } from '@/api/auth'
 import { clearToken, getToken, setToken, USER_KEY } from '@/api/client'
+import { t } from '@/i18n'
 import { readJson, writeJson } from '@/utils/storage'
 import { useAlertsStore } from './alerts'
 import { useDevicesStore } from './devices'
@@ -25,7 +26,7 @@ export const useUserStore = defineStore('user', () => {
   const mustResetPassword = ref(false)
 
   const isAuthenticated = computed(() => token.value !== null && token.value.length > 0)
-  const displayName = computed(() => user.value?.username ?? '未登录')
+  const displayName = computed(() => user.value?.username ?? t('header.user.notSignedIn'))
   const avatarUrl = computed(() => normalizeMediaUrl(user.value?.avatar_path))
   const initial = computed(() => {
     const name = user.value?.username ?? ''

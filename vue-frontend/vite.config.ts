@@ -45,11 +45,15 @@ async function elementPlusAutoImport(): Promise<PluginOption[]> {
 
 export default defineConfig(async () => ({
   plugins: [vue(), ...(await elementPlusAutoImport())],
+  // vue-i18n: Composition API only, so leave its legacy API out of the bundle
+  define: {
+    __VUE_I18N_LEGACY_API__: false
+  },
   // 开发期把首屏与路由切换用到的重依赖一次预构建完：
   // 否则 Vite 会在"第一次打开某个页面"时才发现新依赖、重新优化并让那次
   // 动态 import 拿到 504，表现为整页白屏、刷新一下才好。
   optimizeDeps: {
-    include: ['vue', 'vue-router', 'pinia', 'axios', 'element-plus']
+    include: ['vue', 'vue-router', 'vue-i18n', 'pinia', 'axios', 'element-plus']
   },
   resolve: {
     alias: {
@@ -96,7 +100,7 @@ export default defineConfig(async () => ({
           if (id.includes('element-plus') || id.includes('@element-plus')) {
             return 'vendor-element-plus'
           }
-          if (/[\\/](vue|@vue|vue-router|pinia|vue-demi)[\\/]/.test(id)) {
+          if (/[\\/](vue|@vue|vue-router|pinia|vue-demi|vue-i18n|@intlify)[\\/]/.test(id)) {
             return 'vendor-vue'
           }
           if (/(marked|markdown-it|markdown|md-editor)/i.test(id)) {

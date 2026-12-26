@@ -2,13 +2,13 @@
 import { onBeforeUnmount, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import { ElConfigProvider } from 'element-plus'
-import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ErrorBanner from '@/components/common/ErrorBanner.vue'
 import LoadingOverlay from '@/components/common/LoadingOverlay.vue'
 import { useAlertsStore } from '@/stores/alerts'
 import { useModelsStore } from '@/stores/models'
 import { useUiStore } from '@/stores/ui'
 import { useUserStore } from '@/stores/user'
+import { elementLocale } from '@/i18n'
 import { IS_EDGE } from '@/role'
 
 const route = useRoute()
@@ -16,12 +16,6 @@ const ui = useUiStore()
 const models = useModelsStore()
 const alerts = useAlertsStore()
 const user = useUserStore()
-
-/**
- * Element Plus 的内置文案（分页「共 N 条」、日期面板、空状态等）默认是英文。
- * 组件都是按需 import 的，没有 app.use(ElementPlus)，所以语言包只能走 ConfigProvider。
- */
-const elementLocale = zhCn
 
 /** 未确认告警数的刷新间隔：告警不需要秒级实时，1 分钟足够且不会压后端 */
 const ALERT_POLL_MS = 60_000
@@ -101,6 +95,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+  <!-- Element Plus 的内置文案（分页「共 N 条」、日期面板、空状态等）默认是英文。
+       组件都是按需 import 的，没有 app.use(ElementPlus)，所以语言包只能走 ConfigProvider。 -->
   <ElConfigProvider :locale="elementLocale">
     <div class="app-root">
       <RouterView />

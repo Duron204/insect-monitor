@@ -1,5 +1,6 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { t } from '@/i18n'
 import { listModels, selectModel as selectModelApi, uploadModel as uploadModelApi } from '@/api/models'
 import { health as healthApi } from '@/api/system'
 import { notifyApiError, notifySuccess } from '@/utils/notify'
@@ -39,7 +40,7 @@ export const useModelsStore = defineStore('models', () => {
 
   const currentName = computed(() => {
     if (currentModel.value) return currentModel.value.name
-    if (!currentPath.value) return '未加载'
+    if (!currentPath.value) return t('header.model.notLoaded')
     const parts = currentPath.value.replace(/\\/g, '/').split('/')
     return parts[parts.length - 1] ?? currentPath.value
   })

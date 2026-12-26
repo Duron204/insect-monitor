@@ -4,6 +4,7 @@
  * 画面包含：远山与农田垄沟、作物叶片、太阳能监测立杆与摄像头、
  * LoRa 信号弧、以及被识别框标出的害虫。
  */
+import { t } from '@/i18n'
 </script>
 
 <template>
@@ -11,7 +12,7 @@
     class="login-hero-art"
     viewBox="0 0 640 480"
     role="img"
-    aria-label="手绘田间监测场景插画：太阳能监测杆上的摄像头对准作物叶片，自动框出并识别害虫"
+    :aria-label="t('login.artAlt')"
     xmlns="http://www.w3.org/2000/svg"
   >
     <defs>
@@ -422,7 +423,7 @@
           font-weight="700"
           font-family="'Inter', 'PingFang SC', 'Microsoft YaHei', sans-serif"
         >
-          果蝇 0.89
+          {{ t('login.artLabel') }}
         </text>
       </g>
     </g>
