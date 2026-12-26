@@ -12,7 +12,7 @@ export const edgeRoutes: RouteRecordRaw[] = [
     path: '/login',
     name: 'login',
     component: () => import('@/views/LoginView.vue'),
-    meta: { public: true, title: '登录' }
+    meta: { public: true, titleKey: 'page.login' }
   },
   {
     path: '/',
@@ -23,25 +23,25 @@ export const edgeRoutes: RouteRecordRaw[] = [
         path: 'detect',
         name: 'detect',
         component: () => import('@/views/DetectView.vue'),
-        meta: { title: '检测台', icon: 'Aim' }
+        meta: { titleKey: 'nav.detect.title', icon: 'Aim' }
       },
       {
         path: 'models',
         name: 'models',
         component: () => import('@/views/ModelsView.vue'),
-        meta: { title: '模型切换', icon: 'Cpu' }
+        meta: { titleKey: 'page.modelsEdge', icon: 'Cpu' }
       },
       {
         path: 'device',
         name: 'device',
         component: () => import('@/views/DeviceStatusView.vue'),
-        meta: { title: '设备状态', icon: 'Monitor' }
+        meta: { titleKey: 'nav.device.title', icon: 'Monitor' }
       },
       {
         path: 'settings',
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),
-        meta: { title: '设置', icon: 'Setting' }
+        meta: { titleKey: 'nav.settings.title', icon: 'Setting' }
       }
     ]
   },

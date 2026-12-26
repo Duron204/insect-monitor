@@ -11,7 +11,9 @@ import {
   type InputInstance
 } from 'element-plus'
 import ErrorBanner from '@/components/common/ErrorBanner.vue'
+import LanguageSwitcher from '@/components/common/LanguageSwitcher.vue'
 import LoginHeroArt from '@/components/login/LoginHeroArt.vue'
+import { locale, t } from '@/i18n'
 import { useUserStore } from '@/stores/user'
 import { notifySuccess } from '@/utils/notify'
 import { useClassCount } from '@/composables/useClassCount'
@@ -27,7 +29,6 @@ const { ensureCount } = useClassCount()
 const DEFAULT_REDIRECT = '/detect'
 /** 只记住用户名：密码、令牌一律不落盘 */
 const REMEMBERED_USERNAME_KEY = 'ip_remembered_username'
-const NETWORK_ERROR_MESSAGE = '无法连接服务器，请确认后端已启动'
 /** 错误文案所在区域的 id，供输入框的 aria-describedby 引用 */
 const ERROR_REGION_ID = 'login-error-region'
 
@@ -108,7 +109,8 @@ onMounted(() => {
   void nextTick(() => loginUsernameRef.value?.focus())
 })
 
-watch(activeTab, () => {
+/* Error text is stored already translated, so drop it when the language changes */
+watch([activeTab, locale], () => {
   clearError()
 })
 
@@ -134,14 +136,14 @@ function clearError(): void {
 
 function validateUsername(value: string): string | null {
   const trimmed = value.trim()
-  if (trimmed.length < 3) return '用户名至少 3 个字符'
-  if (trimmed.length > 32) return '用户名最多 32 个字符'
+  if (trimmed.length < 3) return t('login.error.usernameTooShort')
+  if (trimmed.length > 32) return t('login.error.usernameTooLong')
   return null
 }
 
 function validatePassword(value: string): string | null {
-  if (value.length < 6) return '密码至少 6 位'
-  if (value.length > 64) return '密码最多 64 位'
+  if (value.length < 6) return t('login.error.passwordTooShort')
+  if (value.length > 64) return t('login.error.passwordTooLong')
   return null
 }
 
@@ -170,29 +172,29 @@ function readApiError(err: unknown): {
 function applyLoginError(err: unknown): void {
   const { status, detail } = readApiError(err)
   if (status === 401) {
-    errorMessage.value = '用户名或密码不正确'
-    errorDetail.value = '若为首次使用请先切换到「注册」创建账号'
+    errorMessage.value = t('login.error.badCredentials')
+    errorDetail.value = t('login.error.badCredentialsDetail')
     invalidFields.value = new Set(['login-username', 'login-password'])
   } else if (status === null) {
-    errorMessage.value = NETWORK_ERROR_MESSAGE
+    errorMessage.value = t('login.error.network')
   } else {
-    errorMessage.value = detail ?? '登录失败'
+    errorMessage.value = detail ?? t('login.error.loginFailed')
   }
 }
 
 function applyRegisterError(err: unknown): void {
   const { status, detail } = readApiError(err)
   if (status === 400) {
-    errorMessage.value = detail ?? '注册失败'
-    errorDetail.value = '用户名可能已被占用，请更换后重试'
+    errorMessage.value = detail ?? t('login.error.registerFailed')
+    errorDetail.value = t('login.error.registerFailedDetail')
     invalidFields.value = new Set(['register-username'])
   } else if (status === 401) {
-    errorMessage.value = '用户名或密码不正确'
+    errorMessage.value = t('login.error.badCredentials')
     invalidFields.value = new Set(['register-username', 'register-password'])
   } else if (status === null) {
-    errorMessage.value = NETWORK_ERROR_MESSAGE
+    errorMessage.value = t('login.error.network')
   } else {
-    errorMessage.value = detail ?? '注册失败'
+    errorMessage.value = detail ?? t('login.error.registerFailed')
   }
 }
 
@@ -227,7 +229,7 @@ async function onLogin(): Promise<void> {
   try {
     const current = await user.login(username, loginForm.password)
     rememberUsername(username)
-    notifySuccess(`欢迎回来，${current.username}`)
+    notifySuccess(t('login.welcomeBackUser', { name: current.username }))
     await navigateAfterLogin()
   } catch (err) {
     applyLoginError(err)
@@ -254,7 +256,7 @@ async function onRegister(): Promise<void> {
     return
   }
   if (registerForm.password !== registerForm.confirm) {
-    errorMessage.value = '两次输入的密码不一致'
+    errorMessage.value = t('login.error.passwordMismatch')
     invalidFields.value = new Set(['register-confirm'])
     registerConfirmRef.value?.focus()
     return
@@ -264,7 +266,7 @@ async function onRegister(): Promise<void> {
   const password = registerForm.password
   try {
     const created = await user.register(username, password)
-    notifySuccess(`账号「${created.username}」创建成功，正在登录…`)
+    notifySuccess(t('login.accountCreated', { name: created.username }))
     registerForm.username = ''
     registerForm.password = ''
     registerForm.confirm = ''
@@ -273,7 +275,7 @@ async function onRegister(): Promise<void> {
     loginForm.password = password
     const current = await user.login(username, password)
     rememberUsername(username)
-    notifySuccess(`欢迎，${current.username}`)
+    notifySuccess(t('login.welcomeUser', { name: current.username }))
     await navigateAfterLogin()
   } catch (err) {
     applyRegisterError(err)
@@ -310,14 +312,16 @@ async function onRegister(): Promise<void> {
               </svg>
             </span>
             <div>
-              <h1 class="login-view__title">害虫与病虫害识别监测系统</h1>
-              <p class="login-view__subtitle">Pest &amp; Disease Recognition &amp; Monitoring</p>
+              <h1 class="login-view__title">{{ t('app.title') }}</h1>
+              <p v-if="locale !== 'en'" class="login-view__subtitle">Pest &amp; Disease Recognition &amp; Monitoring</p>
             </div>
           </div>
 
           <div class="login-view__copy">
-            <h2 class="login-view__hero-title">一台树莓派，<em>看住一片田</em></h2>
-            <p class="login-view__hero-lead">田间自动抓拍识别，虫情、告警与记录集中在一处。</p>
+            <h2 class="login-view__hero-title">
+              {{ t('login.heroTitle') }}<em>{{ t('login.heroTitleAccent') }}</em>
+            </h2>
+            <p class="login-view__hero-lead">{{ t('login.heroLead') }}</p>
           </div>
 
           <LoginHeroArt />
@@ -325,33 +329,34 @@ async function onRegister(): Promise<void> {
       </aside>
 
       <div class="login-view__panel">
+        <LanguageSwitcher class="login-view__lang" />
         <div class="login-view__form-card">
           <div class="login-view__form-head">
-            <h2>{{ activeTab === 'login' ? '欢迎回来' : '创建账号' }}</h2>
-            <p>{{ activeTab === 'login' ? '登录后进入监测工作台' : '注册后即可使用全部功能' }}</p>
+            <h2>{{ activeTab === 'login' ? t('login.welcomeBack') : t('login.createAccount') }}</h2>
+            <p>{{ activeTab === 'login' ? t('login.loginLead') : t('login.registerLead') }}</p>
           </div>
         <ElTabs v-model="activeTab" class="login-view__tabs">
-        <ElTabPane label="登录" name="login">
+        <ElTabPane :label="t('login.loginTab')" name="login">
           <ElForm label-position="top" @submit.prevent="onLogin">
-            <ElFormItem label="用户名" for="login-username">
+            <ElFormItem :label="t('login.username')" for="login-username">
               <ElInput
                 id="login-username"
                 ref="loginUsernameRef"
                 v-model="loginForm.username"
-                placeholder="请输入用户名"
+                :placeholder="t('login.usernamePlaceholder')"
                 autocomplete="username"
                 clearable
                 :aria-invalid="invalidFields.has('login-username') || undefined"
                 :aria-describedby="errorDescribedBy"
               />
             </ElFormItem>
-            <ElFormItem label="密码" for="login-password">
+            <ElFormItem :label="t('login.password')" for="login-password">
               <ElInput
                 id="login-password"
                 ref="loginPasswordRef"
                 v-model="loginForm.password"
                 type="password"
-                placeholder="请输入密码"
+                :placeholder="t('login.passwordPlaceholder')"
                 autocomplete="current-password"
                 show-password
                 :aria-invalid="invalidFields.has('login-password') || undefined"
@@ -364,47 +369,47 @@ async function onRegister(): Promise<void> {
               native-type="submit"
               :loading="submitting"
               :disabled="submitting"
-              aria-label="登录"
+              :aria-label="t('login.submit')"
             >
-              登录
+              {{ t('login.submit') }}
             </ElButton>
           </ElForm>
         </ElTabPane>
 
-        <ElTabPane label="注册" name="register">
+        <ElTabPane :label="t('login.registerTab')" name="register">
           <ElForm label-position="top" @submit.prevent="onRegister">
-            <ElFormItem label="用户名" for="register-username">
+            <ElFormItem :label="t('login.username')" for="register-username">
               <ElInput
                 id="register-username"
                 ref="registerUsernameRef"
                 v-model="registerForm.username"
-                placeholder="3 - 32 个字符"
+                :placeholder="t('login.newUsernamePlaceholder')"
                 autocomplete="username"
                 clearable
                 :aria-invalid="invalidFields.has('register-username') || undefined"
                 :aria-describedby="errorDescribedBy"
               />
             </ElFormItem>
-            <ElFormItem label="密码" for="register-password">
+            <ElFormItem :label="t('login.password')" for="register-password">
               <ElInput
                 id="register-password"
                 ref="registerPasswordRef"
                 v-model="registerForm.password"
                 type="password"
-                placeholder="至少 6 位"
+                :placeholder="t('login.newPasswordPlaceholder')"
                 autocomplete="new-password"
                 show-password
                 :aria-invalid="invalidFields.has('register-password') || undefined"
                 :aria-describedby="errorDescribedBy"
               />
             </ElFormItem>
-            <ElFormItem label="确认密码" for="register-confirm">
+            <ElFormItem :label="t('login.confirmPassword')" for="register-confirm">
               <ElInput
                 id="register-confirm"
                 ref="registerConfirmRef"
                 v-model="registerForm.confirm"
                 type="password"
-                placeholder="再次输入密码"
+                :placeholder="t('login.confirmPasswordPlaceholder')"
                 autocomplete="new-password"
                 show-password
                 :aria-invalid="invalidFields.has('register-confirm') || undefined"
@@ -417,9 +422,9 @@ async function onRegister(): Promise<void> {
               native-type="submit"
               :loading="submitting"
               :disabled="submitting"
-              aria-label="注册并登录"
+              :aria-label="t('login.submitRegister')"
             >
-              注册并登录
+              {{ t('login.submitRegister') }}
             </ElButton>
           </ElForm>
         </ElTabPane>
@@ -430,7 +435,7 @@ async function onRegister(): Promise<void> {
         <ErrorBanner
           :message="errorMessage"
           :detail="errorDetail"
-          title="操作未成功"
+          :title="t('login.error.title')"
           @close="clearError"
         />
       </div>
@@ -556,6 +561,7 @@ async function onRegister(): Promise<void> {
     font-weight: 800;
     line-height: 1.25;
     letter-spacing: -0.01em;
+    text-wrap: balance;
     color: var(--ip-text);
 
     em {
@@ -574,7 +580,14 @@ async function onRegister(): Promise<void> {
     color: var(--ip-text-2);
   }
 
+  &__lang {
+    position: absolute;
+    top: 20px;
+    right: 24px;
+  }
+
   &__panel {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;

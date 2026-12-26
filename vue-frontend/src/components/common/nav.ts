@@ -1,11 +1,12 @@
+import type { MessageKey } from '@/i18n'
 import type { AppRole } from '@/role'
 
 export interface NavItem {
   name: string
-  title: string
+  titleKey: MessageKey
   /** 与 `AppSidebar.vue` 里内联 SVG 的匹配键一致 */
   icon: string
-  hint: string
+  hintKey: MessageKey
   roles: AppRole[]
 }
 
@@ -18,66 +19,66 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   {
     name: 'detect',
-    title: '检测台',
+    titleKey: 'nav.detect.title',
     icon: 'Aim',
-    hint: '单图 · 批量 · 视频 · 摄像头',
+    hintKey: 'nav.detect.hint',
     roles: ['center', 'edge']
   },
   {
     name: 'history',
-    title: '历史记录',
+    titleKey: 'nav.history.title',
     icon: 'Files',
-    hint: '任务列表与报告导出',
+    hintKey: 'nav.history.hint',
     roles: ['center']
   },
   {
     name: 'dashboard',
-    title: '统计看板',
+    titleKey: 'nav.dashboard.title',
     icon: 'DataLine',
-    hint: '类别分布与趋势',
+    hintKey: 'nav.dashboard.hint',
     roles: ['center']
   },
   {
     name: 'alerts',
-    title: '告警中心',
+    titleKey: 'nav.alerts.title',
     icon: 'Bell',
-    hint: '阈值告警与确认',
+    hintKey: 'nav.alerts.hint',
     roles: ['center']
   },
   {
     name: 'models',
-    title: '模型管理',
+    titleKey: 'nav.models.title',
     icon: 'Cpu',
-    hint: '注册表与切换',
+    hintKey: 'nav.models.hint',
     roles: ['center', 'edge']
   },
   {
     name: 'species',
-    title: '知识库',
+    titleKey: 'nav.species.title',
     icon: 'Notebook',
-    hint: '识别对象档案',
+    hintKey: 'nav.species.hint',
     roles: ['center']
   },
   // 与下面那条「设备状态」成对：一个是田里的盒子，一个是跑后端这台机器
   {
     name: 'devices',
-    title: '我的设备',
+    titleKey: 'nav.devices.title',
     icon: 'Devices',
-    hint: '绑定与实时画面',
+    hintKey: 'nav.devices.hint',
     roles: ['center']
   },
   {
     name: 'device',
-    title: '设备状态',
+    titleKey: 'nav.device.title',
     icon: 'Monitor',
-    hint: '本机温度与最近抓拍',
+    hintKey: 'nav.device.hint',
     roles: ['edge']
   },
   {
     name: 'settings',
-    title: '设置',
+    titleKey: 'nav.settings.title',
     icon: 'Setting',
-    hint: '账号与后端信息',
+    hintKey: 'nav.settings.hint',
     roles: ['edge']
   }
 ]

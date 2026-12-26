@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
+import { t } from '@/i18n'
 import { useErrorStore } from '@/stores/error'
 
 const props = withDefaults(
@@ -14,7 +15,7 @@ const props = withDefaults(
   {
     message: null,
     detail: null,
-    title: '请求失败',
+    title: undefined,
     closable: true
   }
 )
@@ -23,6 +24,7 @@ const errorStore = useErrorStore()
 
 const emit = defineEmits<{ (event: 'close'): void }>()
 
+const heading = computed(() => props.title ?? t('errorBanner.title'))
 const text = computed(() => props.message ?? errorStore.message)
 const extra = computed(() => props.detail ?? errorStore.detail)
 
@@ -36,8 +38,8 @@ function copyDetail(): void {
   if (!value) return
   void navigator.clipboard
     .writeText(value)
-    .then(() => ElMessage({ type: 'success', message: '错误详情已复制', duration: 2000 }))
-    .catch(() => ElMessage({ type: 'warning', message: '复制失败，请手动选择文本', duration: 2400 }))
+    .then(() => ElMessage({ type: 'success', message: t('errorBanner.copied'), duration: 2000 }))
+    .catch(() => ElMessage({ type: 'warning', message: t('errorBanner.copyFailed'), duration: 2400 }))
 }
 </script>
 
@@ -46,7 +48,7 @@ function copyDetail(): void {
     <div v-if="text" class="error-banner" role="alert">
       <span class="error-banner__icon" aria-hidden="true">!</span>
       <div class="error-banner__body">
-        <p class="error-banner__title">{{ title }}</p>
+        <p class="error-banner__title">{{ heading }}</p>
         <p class="error-banner__text">{{ text }}</p>
         <p v-if="extra" class="error-banner__detail">{{ extra }}</p>
       </div>
@@ -54,16 +56,16 @@ function copyDetail(): void {
         v-if="extra"
         class="error-banner__copy"
         type="button"
-        aria-label="复制错误详情"
+        :aria-label="t('errorBanner.copyLabel')"
         @click="copyDetail"
       >
-        复制详情
+        {{ t('errorBanner.copy') }}
       </button>
       <button
         v-if="closable"
         class="error-banner__close"
         type="button"
-        aria-label="关闭错误提示"
+        :aria-label="t('errorBanner.close')"
         @click="close"
       >
         ×
@@ -133,7 +135,7 @@ function copyDetail(): void {
     font-family: var(--ip-font-mono);
     font-size: var(--ip-fs-xs);
     color: var(--ip-text-3);
-    word-break: break-all;
+    overflow-wrap: anywhere;
   }
 
   &__copy,

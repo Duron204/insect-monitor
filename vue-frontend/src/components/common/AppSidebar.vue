@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import { useAlertsStore } from '@/stores/alerts'
 import { useUiStore } from '@/stores/ui'
 import { useClassCount } from '@/composables/useClassCount'
+import { t } from '@/i18n'
 import { APP_ROLE } from '@/role'
-import { navItemsFor, type NavItem } from './nav'
+import { navItemsFor } from './nav'
 
 const ui = useUiStore()
 const alerts = useAlertsStore()
@@ -18,13 +19,16 @@ const activeName = computed(() => (typeof route.name === 'string' ? route.name :
 const { count: classCount, ensureCount } = useClassCount()
 
 // 两端各自的导航项由 roles 过滤得到；页面是否打包由路由表决定，见 nav.ts
-const navItems = computed<NavItem[]>(() =>
-  navItemsFor(APP_ROLE).map((item) => {
-    if (item.name === 'species' && classCount.value !== null) {
-      return { ...item, hint: `${classCount.value} 类识别对象` }
-    }
-    return item
-  })
+const navItems = computed(() =>
+  navItemsFor(APP_ROLE).map((item) => ({
+    name: item.name,
+    icon: item.icon,
+    title: t(item.titleKey),
+    hint:
+      item.name === 'species' && classCount.value !== null
+        ? t('nav.species.hintCount', { count: classCount.value })
+        : t(item.hintKey)
+  }))
 )
 
 onMounted(() => {
@@ -42,7 +46,7 @@ function go(name: string): void {
   <nav
     class="app-sidebar"
     :class="{ 'app-sidebar--collapsed': ui.sidebarCollapsed }"
-    aria-label="主导航"
+    :aria-label="t('nav.label')"
   >
     <div class="app-sidebar__brand">
       <span class="app-sidebar__brand-mark" aria-hidden="true">
@@ -64,8 +68,8 @@ function go(name: string): void {
         </svg>
       </span>
       <span v-if="!ui.sidebarCollapsed" class="app-sidebar__brand-text">
-        <strong>害虫与病虫害识别监测</strong>
-        <small>识别 · 监测 · 预警</small>
+        <strong>{{ t('app.shortTitle') }}</strong>
+        <small>{{ t('app.tagline') }}</small>
       </span>
     </div>
 
@@ -220,7 +224,7 @@ function go(name: string): void {
           <span
             v-if="item.name === 'alerts' && alerts.unacked > 0"
             class="app-sidebar__badge"
-            :aria-label="`${alerts.unacked} 条未确认告警`"
+            :aria-label="t('nav.unackedAlerts', { count: alerts.unacked })"
           >
             {{ alerts.unacked > 99 ? '99+' : alerts.unacked }}
           </span>

@@ -13,36 +13,36 @@ export const mobileRoutes: RouteRecordRaw[] = [
     path: '/m/login',
     name: 'm-login',
     component: () => import('@/views/mobile/MobileLoginView.vue'),
-    meta: { public: true, title: '登录' }
+    meta: { public: true, titleKey: 'page.login' }
   },
   {
     path: '/m/alerts',
     name: 'm-alerts',
     component: () => import('@/views/mobile/MobileAlertsView.vue'),
-    meta: { title: '告警' }
+    meta: { titleKey: 'page.mobileAlerts' }
   },
   {
     path: '/m/alerts/:id',
     name: 'm-alert-detail',
     component: () => import('@/views/mobile/MobileAlertDetailView.vue'),
-    meta: { title: '告警详情' }
+    meta: { titleKey: 'page.mobileAlertDetail' }
   },
   {
     path: '/m/records',
     name: 'm-records',
     component: () => import('@/views/mobile/MobileRecordsView.vue'),
-    meta: { title: '记录' }
+    meta: { titleKey: 'page.mobileRecords' }
   },
   {
     path: '/m/records/:id',
     name: 'm-record-detail',
     component: () => import('@/views/mobile/MobileRecordDetailView.vue'),
-    meta: { title: '记录详情' }
+    meta: { titleKey: 'page.mobileRecordDetail' }
   },
   {
     path: '/m/me',
     name: 'm-me',
     component: () => import('@/views/mobile/MobileMeView.vue'),
-    meta: { title: '我的' }
+    meta: { titleKey: 'page.mobileMe' }
   }
 ]
