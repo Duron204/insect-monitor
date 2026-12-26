@@ -2,7 +2,70 @@
 
 [简体中文](README.md) | English
 
-![preview](docs/docimg/hero.png)
+**System architecture (V3.0)**
+
+```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 280, "rankSpacing": 30}, "themeVariables": {"lineColor": "#7d8796"}}}%%
+flowchart LR
+    subgraph edge["Edge · Raspberry Pi 5 (in the field)"]
+        direction TB
+        capture["Capture: camera (picamera2 / OpenCV) + SHT31 (I²C)"]
+        perception["Perception: YOLO11s, two profiles (insect15 / corn)"]
+        gate["Quality gate: blurred / too small is only flagged, no boxes removed"]
+        tracking["Tracking: IoU within a frame + counting by cross-image registration (P4, optional)"]
+        framing["Framing: results + environment + seq (saved locally first)"]
+        agent["Edge agent<br/>Primary: Wi-Fi / 4G<br/>Backup: LoRa outbox"]
+        cache["Local cache + image retention (storage watermark)"]
+        health["Device health: RSSI / SNR / packet loss / clock offset"]
+        pairing["Pairing and security: pairing code + Ed25519 device verification"]
+        capture --> perception --> gate --> tracking --> framing --> agent --> cache --> health
+        health ~~~ pairing
+    end
+
+    wifi["Wi-Fi / 4G public internet<br/>HTTP + WS (outbound connection)"]
+
+    subgraph loragroup["LoRa transport and gateway"]
+        direction TB
+        lora["LoRa 470 MHz SF7 transparent mode<br/>Results + environment only, ≤220 B"]
+        receiver["Separate LoRa receiver process<br/>Exclusive serial port · CRC · deduplication · ACK · redelivery from spool"]
+        lora --> receiver
+    end
+
+    subgraph central["Central platform · FastAPI + Vue 3"]
+        direction TB
+        access["Access layer: single-user login (bound devices) + device token"]
+        service["Service layer: detection / tasks / alerts / report export"]
+        data["Data layer: SQLite WAL<br/>9 tables + 2 new (LoRa / environment)"]
+        presentation["Presentation layer: Vue 3 central UI / mobile web (H5) / mini program / APK"]
+        observability["Observability: link health · storage watermark · model version"]
+        security["Security: ownership check (404) · session revocation (tv)"]
+        crosscutting["Cross-cutting: UTC throughout · audit hash chain · scope statement (no guarantee for unknown classes)"]
+        deployment["Deployment: central computer / standalone edge device (edge_mode)"]
+        access --> service --> data --> presentation --> observability
+        observability ~~~ security ~~~ crosscutting ~~~ deployment
+    end
+
+    %% Link the groups, not the boxes inside them: linking inner boxes makes Mermaid ignore "direction TB"
+    edge -->|Primary| wifi -->|To access layer| central
+    edge -->|Backup| loragroup -->|To data layer| central
+
+    classDef existing fill:#eaf0fb,stroke:#7a94c0,color:#111
+    classDef added fill:#e7f4e7,stroke:#6faa7b,color:#111
+    classDef modified fill:#eaf0fb,stroke:#6faa7b,stroke-width:4px,color:#111
+    classDef link fill:#fff7e4,stroke:#cfa632,color:#111
+    classDef group fill:#f8f9fd,stroke:#9aa5b5,color:#111
+    class capture,perception,gate,framing,cache,pairing,access,service,presentation,crosscutting,deployment existing
+    class tracking,health,receiver,observability,security added
+    class agent,data modified
+    class wifi,lora link
+    class edge,loragroup,central group
+```
+
+Blue: existing capability. Green: added in this version. Blue with a green border: existing module, modified. Yellow: transport link.
+
+- **Link selection:** if Wi-Fi fails, LoRa sends the same `seq`. The central platform removes duplicates by unique key, so both channels write to the same result.
+- **LoRa receiver:** it runs separately from the web process, so a web restart loses no packets. Failures go to the spool for redelivery.
+- **Out of scope:** RBAC / role system, WeChat / webhook notifications, LoRa image transfer, full ECharts, a separate image management page, and multi-tenancy.
 
 **One Raspberry Pi watches a field.** A Raspberry Pi 5 photographs the field on a schedule, runs YOLO11s locally to identify 15 pest classes, and reports results and images to a central server. The center handles tasks, alerts, statistics, reports and device management. Optional temperature/humidity sampling and a LoRa 470 MHz receiver endpoint are included (disabled by default; the LoRa device-side transmitter is not part of this repository).
 
